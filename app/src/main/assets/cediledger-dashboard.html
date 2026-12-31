@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CediLedger — Laptop Backup Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f8f7;
+    --surface: #ffffff;
+    --surface-2: #edf2f0;
+    --border: #dce5e2;
+    --text: #12201e;
+    --muted: #526864;
+    --primary: #0b4f4a;
+    --primary-end: #073834;
+    --primary-soft: #cfe9e5;
+    --gold: #c8942e;
+    --gold-bright: #e0b254;
+    --gold-soft: #fdf0d5;
+    --income: #1b7f5a;
+    --income-soft: #d8f3e8;
+    --expense: #c44536;
+    --expense-soft: #fce2de;
+    --transfer: #4a6572;
+    --transfer-soft: #e3ecf0;
+    --shadow: 0 4px 20px rgba(11, 79, 74, 0.06);
+    --radius: 18px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0d1514;
+    --surface: #152120;
+    --surface-2: #1d2c2a;
+    --border: #283c39;
+    --text: #e4eeec;
+    --muted: #98b0ac;
+    --primary: #5dc2b6;
+    --primary-end: #072926;
+    --primary-soft: #143d39;
+    --gold: #e6c068;
+    --gold-bright: #f2cf7c;
+    --gold-soft: #3b2f13;
+    --income: #5ad4a4;
+    --income-soft: #123628;
+    --expense: #f28b7d;
+    --expense-soft: #421d18;
+    --transfer: #9ebac7;
+    --transfer-soft: #1f2f36;
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .app { max-width: 1280px; margin: 0 auto; padding: 20px 24px 64px; }
+
+  /* Topbar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 42px; height: 42px; border-radius: 13px;
+    background: linear-gradient(135deg, #0b4f4a, #062b28);
+    display: grid; place-items: center; color: #e6c068;
+    box-shadow: var(--shadow);
+  }
+  .brand h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand p { font-size: 12px; color: var(--muted); }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Buttons & Inputs */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 15px; border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all .15s ease;
+    font-family: var(--sans);
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn-primary {
+    background: #0b4f4a; border-color: #0b4f4a; color: #fff;
+  }
+  .btn-primary:hover { background: #0d5e58; }
+  [data-theme="dark"] .btn-primary { background: #5dc2b6; border-color: #5dc2b6; color: #052623; }
+  .btn-gold {
+    background: var(--gold-soft); border-color: rgba(200, 148, 46, 0.35); color: var(--gold);
+  }
+  select, input[type="text"], input[type="number"] {
+    padding: 9px 12px; border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    font-family: var(--sans); font-size: 13px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--primary); }
+
+  /* Dropzone */
+  .dropzone {
+    background: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: 24px;
+    padding: 48px 28px;
+    text-align: center;
+    box-shadow: var(--shadow);
+    transition: all .18s ease;
+    max-width: 720px;
+    margin: 40px auto;
+  }
+  .dropzone.dragover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    transform: translateY(-2px);
+  }
+  .dz-icon {
+    width: 64px; height: 64px; border-radius: 20px;
+    background: var(--primary-soft); color: var(--primary);
+    display: grid; place-items: center; margin: 0 auto 18px;
+  }
+  .dropzone h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .dropzone p { color: var(--muted); font-size: 14px; max-width: 480px; margin: 0 auto 22px; }
+  .dz-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .privacy-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 22px; font-size: 12px; color: var(--income);
+    background: var(--income-soft); padding: 6px 12px; border-radius: 999px; font-weight: 600;
+  }
+
+  /* Google Auth & Cloud Sync UI */
+  .btn-google {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  }
+  .btn-google:hover { background: var(--surface-2); }
+  .btn-google svg { flex-shrink: 0; }
+  .user-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 4px 12px 4px 6px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 600;
+  }
+  .user-avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #0b4f4a; color: #e6c068;
+    display: grid; place-items: center; font-weight: 800; font-size: 11px;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--income);
+    box-shadow: 0 0 0 3px var(--income-soft);
+    display: inline-block;
+  }
+  .cloud-card {
+    background: linear-gradient(135deg, #0b4f4a 0%, #073834 100%);
+    color: #fff;
+    border-radius: 24px;
+    padding: 28px 28px;
+    max-width: 720px;
+    margin: 28px auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow);
+  }
+  .cloud-card h2 { font-size: 20px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.01em; }
+  .cloud-card p { font-size: 13px; color: rgba(255, 255, 255, 0.8); max-width: 400px; }
+  .cloud-card .btn-google {
+    background: #fff; color: #12201e; border-color: transparent;
+    padding: 11px 18px; font-size: 14px; font-weight: 700;
+  }
+  .cloud-card .btn-google:hover { background: #f2f5f4; }
+  .or-divider {
+    max-width: 720px; margin: 0 auto 14px;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .or-divider::before, .or-divider::after {
+    content: ""; flex: 1; height: 1px; background: var(--border);
+  }
+  .info-banner {
+    background: var(--primary-soft); color: var(--primary); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 14px; font-size: 13px; font-weight: 500;
+    line-height: 1.5;
+  }
+  .info-banner code {
+    font-family: var(--mono); font-size: 12px;
+    background: rgba(0, 0, 0, 0.08); padding: 2px 6px; border-radius: 6px;
+  }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.48);
+    display: grid; place-items: center; padding: 20px; z-index: 120;
+  }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 24px; width: 100%; max-width: 480px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  }
+  .field-group { margin-bottom: 12px; }
+  .field-group label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .field-group input { width: 100%; font-family: var(--mono); font-size: 12px; }
+
+  /* Dashboard Grid */
+  .hidden { display: none !important; }
+  .file-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 10px 16px; border-radius: 14px; margin-bottom: 18px; font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .file-banner strong { color: var(--primary); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1.1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 980px) { .kpi-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-hero {
+    background: linear-gradient(135deg, #0b4f4a 0%, #073834 100%);
+    color: #fff; border-color: transparent;
+  }
+  .kpi-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    font-weight: 700; color: var(--muted); margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .kpi-hero .kpi-label { color: rgba(255,255,255,0.72); }
+  .kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .kpi-hero .kpi-sub { color: #e6c068; }
+  .kpi-gold {
+    background: var(--gold-soft);
+    border-color: rgba(200, 148, 46, 0.35);
+  }
+  .kpi-gold .kpi-label { color: var(--gold); }
+  .kpi-gold .kpi-value { color: var(--gold); }
+
+  /* Balances strip */
+  .balances-strip {
+    display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 20px;
+  }
+  .bal-chip {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+    min-width: 175px; flex-shrink: 0;
+  }
+  .p-badge {
+    width: 34px; height: 34px; border-radius: 10px; font-size: 11px; font-weight: 800;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  /* Two-column sections */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 960px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; gap: 10px; flex-wrap: wrap;
+  }
+  .card-title { font-size: 15px; font-weight: 700; }
+
+  /* Progress Bars */
+  .bar-row { margin-bottom: 12px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; gap: 8px; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width .3s ease; }
+
+  /* Legend */
+  .legend { display: flex; gap: 16px; justify-content: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  /* Filters & Table */
+  .controls {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px;
+  }
+  .controls input[type="text"] { flex: 1; min-width: 220px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    cursor: pointer; transition: all .15s;
+  }
+  .chip.active {
+    background: var(--primary-soft); color: var(--primary); border-color: var(--primary);
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  th:hover { color: var(--text); }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr.tx-row { cursor: pointer; transition: background .12s; }
+  tr.tx-row:hover { background: var(--surface-2); }
+  tr.tx-child { background: rgba(200, 148, 46, 0.05); }
+  tr.tx-child td:first-child { padding-left: 28px; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  }
+  .pill-fee { background: var(--gold-soft); color: var(--gold); }
+  .pill-inc { background: var(--income-soft); color: var(--income); }
+  .pill-exp { background: var(--expense-soft); color: var(--expense); }
+  .pill-trf { background: var(--transfer-soft); color: var(--transfer); }
+  .pill-rev { background: #fff0c2; color: #8c5a00; }
+  .amt-pos { color: var(--income); font-weight: 700; }
+  .amt-neg { color: var(--expense); font-weight: 700; }
+  .amt-fee { color: var(--gold); font-weight: 700; }
+  .amt-trf { color: var(--transfer); font-weight: 700; }
+  .text-right { text-align: right; }
+
+  /* Budgets section */
+  .budget-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .budget-item {
+    border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+  }
+
+  /* Drawer Modal */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
+    display: flex; justify-content: flex-end; z-index: 100;
+  }
+  .drawer {
+    width: 100%; max-width: 440px; height: 100%; background: var(--surface);
+    padding: 24px; overflow-y: auto; box-shadow: -8px 0 30px rgba(0, 0, 0, 0.25);
+  }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .detail-kv { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 12px; }
+  .detail-kv span:first-child { color: var(--muted); }
+  .excerpt-box {
+    margin-top: 14px; background: var(--surface-2); border-radius: 12px; padding: 12px;
+    font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word;
+  }
+  .error-banner {
+    background: var(--expense-soft); color: var(--expense); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 14px; font-size: 13px; font-weight: 600;
+  }
+  .empty-row { text-align: center; padding: 32px !important; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>CediLedger</h1>
+        <p>Laptop Companion Dashboard · Firebase Cloud Sync &amp; Local Backup</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div id="userPill" class="user-pill hidden">
+        <span class="user-avatar" id="userAvatar">?</span>
+        <span class="live-dot" id="liveDot" title="Live Firebase sync active"></span>
+        <span id="userEmail" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+      </div>
+      <button class="btn hidden" id="syncCloudBtn" type="button">Sync Cloud</button>
+      <button class="btn btn-google" id="topGoogleBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        Sign in with Google
+      </button>
+      <button class="btn hidden" id="signOutBtn" type="button">Sign Out</button>
+      <select id="monthSelect" class="hidden" aria-label="Filter month"></select>
+      <button class="btn hidden" id="exportCsvBtn" type="button">Export Filtered CSV</button>
+      <button class="btn hidden" id="loadNewFileBtn" type="button">Open Backup</button>
+      <button class="btn" id="cloudConfigBtn" type="button" title="Firebase settings">Cloud Config</button>
+      <button class="btn" id="themeBtn" type="button" aria-label="Toggle theme">Dark Mode</button>
+    </div>
+  </header>
+
+  <div id="infoBanner" class="info-banner hidden"></div>
+  <div id="errorBanner" class="error-banner hidden"></div>
+
+  <!-- Dropzone & Cloud Login View -->
+  <section id="dropzoneSection">
+    <div class="cloud-card">
+      <div>
+        <h2>Sync straight from Firebase</h2>
+        <p>Sign in with the same Google account you use in the CediLedger Android app to load your live transactions and budgets automatically.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        <button class="btn btn-google" id="heroGoogleBtn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span id="heroGoogleLabel">Continue with Google</span>
+        </button>
+        <span style="font-size:11px;color:rgba(255,255,255,0.68);">Owner-isolated · Read-safe with Firestore Rules</span>
+      </div>
+    </div>
+
+    <div class="or-divider">or open a local backup offline</div>
+
+    <div class="dropzone" id="dropzone" style="margin-top:0;">
+      <div class="dz-icon" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+      </div>
+      <h2>Drop your CediLedger backup file</h2>
+      <p>Open <strong>CediLedger_Backup.json</strong> or <strong>CediLedger_Transactions.csv</strong> exported from your Android app to explore cash flow, separate fees &amp; E-Levy, balances, and budgets on your laptop.</p>
+      <div class="dz-actions">
+        <label class="btn btn-primary" for="fileInput">Choose JSON / CSV File</label>
+        <input id="fileInput" type="file" accept=".json,.csv,application/json,text/csv" class="hidden" />
+        <button class="btn btn-gold" id="demoBtn" type="button">Load Sample Ghana Data</button>
+      </div>
+      <div class="privacy-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Backup files stay 100% local in this browser
+      </div>
+    </div>
+  </section>
+
+  <!-- Dashboard View -->
+  <main id="dashboardSection" class="hidden">
+    <div class="file-banner">
+      <div>Loaded: <strong id="loadedFileName">—</strong> · <span id="loadedMeta" style="color: var(--muted);">0 records</span></div>
+      <span id="reviewBannerText" style="color: var(--gold); font-weight: 600;"></span>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-hero">
+        <div class="kpi-label"><span>Net Cash Flow</span><span id="heroPeriodLabel">All Time</span></div>
+        <div class="kpi-value mono" id="kpiNet">₵0.00</div>
+        <div class="kpi-sub mono" id="kpiHeroSub">Income minus spending, fees &amp; E-Levy</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Income</div>
+        <div class="kpi-value mono" id="kpiIncome" style="color: var(--income);">₵0.00</div>
+        <div class="kpi-sub" id="kpiIncomeCount">0 deposits</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Core Spending</div>
+        <div class="kpi-value mono" id="kpiExpense" style="color: var(--expense);">₵0.00</div>
+        <div class="kpi-sub" id="kpiExpenseCount">0 expenses (excl. transfers)</div>
+      </div>
+      <div class="kpi-card kpi-gold">
+        <div class="kpi-label">Fees &amp; E-Levy</div>
+        <div class="kpi-value mono" id="kpiCharges">₵0.00</div>
+        <div class="kpi-sub mono" id="kpiChargesSplit">Fee ₵0.00 · E-Levy ₵0.00</div>
+      </div>
+    </section>
+
+    <!-- Provider Latest Balances -->
+    <div id="balancesStrip" class="balances-strip hidden"></div>
+
+    <!-- Charts Grid -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Monthly Cash Flow &amp; Charges</div>
+        </div>
+        <div id="trendChart"></div>
+        <div class="legend">
+          <span><i class="dot" style="background: var(--income);"></i>Income</span>
+          <span><i class="dot" style="background: var(--expense);"></i>Spending</span>
+          <span><i class="dot" style="background: var(--gold);"></i>Fees &amp; E-Levy</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Spending by Category</div>
+        </div>
+        <div id="categoryBars"></div>
+      </div>
+    </section>
+
+    <!-- Secondary Grid: Fees by Provider & Laptop Budgets -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" id="budgetsTitle">Monthly Budgets (Saved in Browser)</div>
+        </div>
+        <form class="budget-form" id="budgetForm">
+          <select id="budgetCategory">
+            <option value="OVERALL">Overall</option>
+            <option value="Groceries">Groceries</option>
+            <option value="Dining">Dining</option>
+            <option value="Transport">Transport</option>
+            <option value="Bills & Utilities">Bills &amp; Utilities</option>
+            <option value="Airtime & Data">Airtime &amp; Data</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Rent & Housing">Rent &amp; Housing</option>
+            <option value="Fees & E-Levy">Fees &amp; E-Levy</option>
+            <option value="Other">Other</option>
+          </select>
+          <input type="number" id="budgetLimit" placeholder="Limit GHS" min="1" step="0.01" style="width: 120px;" required />
+          <button class="btn btn-primary" type="submit">Set</button>
+        </form>
+        <div id="budgetList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Fees &amp; E-Levy by Provider</div>
+        </div>
+        <div id="feeByProvider"></div>
+      </div>
+    </section>
+
+    <!-- Transactions Table -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Transactions Ledger</div>
+        <span id="tableSummary" class="mono" style="font-size: 13px; color: var(--muted);"></span>
+      </div>
+
+      <div class="controls">
+        <input type="text" id="searchInput" placeholder="Search merchant, category, reference, note…" />
+        <select id="providerSelect">
+          <option value="ALL">All Providers</option>
+          <option value="MTN_MOMO">MTN MoMo</option>
+          <option value="TELECEL_CASH">TelecelCash</option>
+          <option value="GTBANK">GTBank</option>
+          <option value="GHANAPAY">GhanaPay</option>
+          <option value="GCB">GCB Bank</option>
+          <option value="FIDELITY">Fidelity Bank</option>
+          <option value="CALBANK">CalBank</option>
+          <option value="OTHER">Other / Cash</option>
+        </select>
+      </div>
+
+      <div class="chips" id="typeChips">
+        <button class="chip active" data-filter="ALL" type="button">All</button>
+        <button class="chip" data-filter="EXPENSES" type="button">Expenses</button>
+        <button class="chip" data-filter="INCOME" type="button">Income</button>
+        <button class="chip" data-filter="FEES" type="button">Fees &amp; E-Levy</button>
+        <button class="chip" data-filter="TRANSFERS" type="button">Transfers</button>
+        <button class="chip" data-filter="REVIEW" type="button">Needs Review</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="occurredAtMillis">Date</th>
+              <th data-sort="provider">Provider</th>
+              <th data-sort="counterparty">Counterparty</th>
+              <th data-sort="category">Category</th>
+              <th data-sort="type">Type</th>
+              <th data-sort="amountPesewas" class="text-right">Amount</th>
+              <th class="text-right">Balance After</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Detail Drawer -->
+<div id="detailBackdrop" class="backdrop hidden" role="dialog" aria-modal="true">
+  <div class="drawer" id="detailDrawer">
+    <div class="drawer-head">
+      <h3 id="drawerTitle" style="font-size: 18px;">Transaction Details</h3>
+      <button class="btn" id="closeDrawerBtn" type="button">Close</button>
+    </div>
+    <div id="drawerBody"></div>
+  </div>
+</div>
+
+<!-- Cloud Config Modal -->
+<div id="cloudConfigBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="drawer-head" style="margin-bottom:10px;">
+      <h3 style="font-size:18px;">Firebase Cloud Settings</h3>
+      <button class="btn" id="closeCloudConfigBtn" type="button">Close</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">Pre-configured to match your CediLedger Android app. Only change these if you point this dashboard at a different Firebase project.</p>
+    <form id="cloudConfigForm">
+      <div class="field-group">
+        <label for="cfgProjectId">Project ID</label>
+        <input id="cfgProjectId" type="text" required />
+      </div>
+      <div class="field-group">
+        <label for="cfgAuthDomain">Auth Domain</label>
+        <input id="cfgAuthDomain" type="text" required />
+      </div>
+      <div class="field-group">
+        <label for="cfgApiKey">Web API Key</label>
+        <input id="cfgApiKey" type="text" required />
+      </div>
+      <div class="field-group">
+        <label for="cfgDatabaseId">Firestore Database ID</label>
+        <input id="cfgDatabaseId" type="text" required />
+      </div>
+      <div class="field-group">
+        <label for="cfgAppId">Web App ID (Optional)</label>
+        <input id="cfgAppId" type="text" placeholder="1:...:web:..." />
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;">
+        <button class="btn" id="resetCloudConfigBtn" type="button">Reset Defaults</button>
+        <button class="btn btn-primary" type="submit">Save Settings</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(() => {
+  const PROVIDERS = {
+    MTN_MOMO: { name: "MTN MoMo", short: "MM", bg: "#FFCC00", fg: "#1A1600" },
+    TELECEL_CASH: { name: "TelecelCash", short: "TC", bg: "#E60000", fg: "#FFFFFF" },
+    GTBANK: { name: "GTBank", short: "GT", bg: "#DD4F05", fg: "#FFFFFF" },
+    GHANAPAY: { name: "GhanaPay", short: "GP", bg: "#007A6E", fg: "#FFFFFF" },
+    GCB: { name: "GCB Bank", short: "GCB", bg: "#005596", fg: "#FFFFFF" },
+    FIDELITY: { name: "Fidelity Bank", short: "FID", bg: "#006B3F", fg: "#FFFFFF" },
+    CALBANK: { name: "CalBank", short: "CAL", bg: "#1B365D", fg: "#FFFFFF" },
+    OTHER: { name: "Other / Cash", short: "₵", bg: "#4A6572", fg: "#FFFFFF" },
+  };
+
+  const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyD0MiL4yYFL3VOBCTyXjOmqJAWZFC71myw",
+    authDomain: "gen-lang-client-0789943061.firebaseapp.com",
+    projectId: "gen-lang-client-0789943061",
+    storageBucket: "gen-lang-client-0789943061.firebasestorage.app",
+    messagingSenderId: "7342450404",
+    databaseId: "ai-studio-android-cediledg-e62d148f-b801-451e-a034-c69219d823cb",
+    appId: "",
+  };
+  const FIREBASE_SDK_VERSION = "11.10.0";
+
+  let firebaseConfig = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("cediledger_web_firebase_cfg") || "null");
+      return saved && saved.projectId ? { ...DEFAULT_FIREBASE_CONFIG, ...saved } : { ...DEFAULT_FIREBASE_CONFIG };
+    } catch { return { ...DEFAULT_FIREBASE_CONFIG }; }
+  })();
+
+  let allTransactions = [];
+  let loadedFile = "";
+  let dataSourceMode = "LOCAL"; // "LOCAL" | "CLOUD" | "DEMO"
+  let selectedMonth = "ALL";
+  let selectedFilter = "ALL";
+  let selectedProvider = "ALL";
+  let searchQuery = "";
+  let sortKey = "occurredAtMillis";
+  let sortDir = "desc";
+  let localBudgets = JSON.parse(localStorage.getItem("cediledger_web_budgets") || "{}");
+  let cloudBudgets = []; // [{ id, category, monthKey, limitPesewas, alertThresholdPercent }]
+  let fbModules = null;
+  let fbApp = null;
+  let fbAuth = null;
+  let fbDb = null;
+  let currentUser = null;
+  let unsubTxs = null;
+  let unsubBudgets = null;
+
+  const el = (id) => document.getElementById(id);
+
+  const fmtGhs = (pesewas, showPlus = false) => {
+    const abs = Math.abs(pesewas || 0) / 100;
+    const str = abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (pesewas < 0) return `-₵${str}`;
+    if (pesewas > 0 && showPlus) return `+₵${str}`;
+    return `₵${str}`;
+  };
+
+  const monthKeyOf = (ms) => {
+    const d = new Date(ms);
+    if (isNaN(d)) return "Unknown";
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+
+  const fmtMonth = (mk) => {
+    if (mk === "ALL") return "All Time";
+    const [y, m] = mk.split("-").map(Number);
+    if (!y || !m) return mk;
+    return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  };
+
+  const fmtShortMonth = (mk) => {
+    const [y, m] = mk.split("-").map(Number);
+    if (!y || !m) return mk;
+    return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short" });
+  };
+
+  const fmtDate = (ms) => {
+    const d = new Date(ms);
+    if (isNaN(d)) return "—";
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) +
+      " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+
+  const normalizeProvider = (raw) => {
+    if (!raw) return "OTHER";
+    const u = raw.toUpperCase().replace(/[^A-Z]/g, "");
+    if (u.includes("MOMO") || u.includes("MTN") || u.includes("MOBILEMONEY")) return "MTN_MOMO";
+    if (u.includes("TELECEL") || u.includes("VODAFONE")) return "TELECEL_CASH";
+    if (u.includes("GTBANK") || u === "GTB") return "GTBANK";
+    if (u.includes("GHANAPAY")) return "GHANAPAY";
+    if (u.includes("GCB")) return "GCB";
+    if (u.includes("FIDELITY")) return "FIDELITY";
+    if (u.includes("CALBANK") || u === "CAL") return "CALBANK";
+    return PROVIDERS[raw] ? raw : "OTHER";
+  };
+
+  const parseCsvLine = (line) => {
+    const out = [];
+    let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = !inQ;
+      else if (ch === "," && !inQ) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  };
+
+  const parseBackupText = (text, fileName) => {
+    const trimmed = text.trim();
+    if (fileName.toLowerCase().endsWith(".json") || trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed) ? parsed : (parsed.transactions || []);
+      return arr.map((item, idx) => ({
+        id: item.id || `tx-${idx}`,
+        parentTransactionId: item.parentTransactionId || null,
+        entryKind: (item.entryKind || "PRINCIPAL").toUpperCase(),
+        type: (item.type || "DEBIT").toUpperCase(),
+        status: (item.status || "CONFIRMED").toUpperCase(),
+        source: item.source || "MANUAL",
+        provider: normalizeProvider(item.provider),
+        amountPesewas: Number.isFinite(Number(item.amountPesewas))
+          ? Math.round(Number(item.amountPesewas))
+          : Math.round((parseFloat(String(item.amountGhs || "0").replace(/[^0-9.-]/g, "")) || 0) * 100),
+        balanceAfterPesewas: item.balanceAfterPesewas != null && item.balanceAfterPesewas !== ""
+          ? Math.round(Number(item.balanceAfterPesewas)) : null,
+        currency: item.currency || "GHS",
+        counterparty: item.counterparty || PROVIDERS[normalizeProvider(item.provider)].name,
+        category: item.category || "Other",
+        reference: item.reference || "",
+        note: item.note || "",
+        sanitizedExcerpt: item.sanitizedExcerpt || "",
+        occurredAtMillis: Number(item.occurredAtMillis) || Date.parse(item.date) || Date.now(),
+      }));
+    }
+
+    // CSV format exported by CediLedger Android app
+    const lines = trimmed.split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+    const idx = (name) => headers.indexOf(name.toLowerCase());
+    return lines.slice(1).map((line, i) => {
+      const cols = parseCsvLine(line);
+      const get = (n) => { const k = idx(n); return k >= 0 ? (cols[k] || "").trim() : ""; };
+      const dateStr = get("Date").replace("·", "").trim();
+      const parsedDate = Date.parse(dateStr);
+      const provider = normalizeProvider(get("Provider"));
+      const amt = parseFloat(get("AmountGHS").replace(/[^0-9.-]/g, "")) || 0;
+      return {
+        id: `csv-${i}`,
+        parentTransactionId: null,
+        entryKind: (get("EntryKind") || "PRINCIPAL").toUpperCase(),
+        type: (get("Type") || "DEBIT").toUpperCase(),
+        status: (get("Status") || "CONFIRMED").toUpperCase(),
+        source: get("Source") || "CSV_IMPORT",
+        provider,
+        amountPesewas: Math.round(amt * 100),
+        balanceAfterPesewas: null,
+        currency: "GHS",
+        counterparty: get("Counterparty") || PROVIDERS[provider].name,
+        category: get("Category") || "Other",
+        reference: get("Reference"),
+        note: get("Note"),
+        sanitizedExcerpt: "",
+        occurredAtMillis: isNaN(parsedDate) ? Date.now() - i * 60000 : parsedDate,
+      };
+    });
+  };
+
+  const showError = (msg) => {
+    const b = el("errorBanner");
+    b.textContent = msg;
+    b.classList.remove("hidden");
+  };
+  const clearError = () => el("errorBanner").classList.add("hidden");
+  const showInfo = (html) => {
+    const b = el("infoBanner");
+    b.innerHTML = html;
+    b.classList.remove("hidden");
+  };
+  const clearInfo = () => el("infoBanner").classList.add("hidden");
+
+  const currentMonthKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+
+  const activeBudgetMonthKey = () => selectedMonth !== "ALL" ? selectedMonth : currentMonthKey();
+
+  const getActiveBudgetsMap = () => {
+    if (dataSourceMode === "CLOUD" && currentUser) {
+      const targetMonth = selectedMonth;
+      const picked = {};
+      // Sort oldest to newest so latest month wins when viewing ALL
+      const sorted = [...cloudBudgets].sort((a, b) => (a.monthKey || "").localeCompare(b.monthKey || ""));
+      sorted.forEach((b) => {
+        if (targetMonth === "ALL" || b.monthKey === targetMonth) {
+          picked[b.category] = { id: b.id, limitPesewas: b.limitPesewas, monthKey: b.monthKey, alertThresholdPercent: b.alertThresholdPercent || 80 };
+        }
+      });
+      return picked;
+    }
+    const out = {};
+    Object.keys(localBudgets).forEach((cat) => {
+      out[cat] = { id: cat, limitPesewas: localBudgets[cat], monthKey: activeBudgetMonthKey(), alertThresholdPercent: 80 };
+    });
+    return out;
+  };
+
+  const loadData = (records, name, mode = "LOCAL", preserveMonth = false) => {
+    clearError();
+    dataSourceMode = mode;
+    allTransactions = records.sort((a, b) => b.occurredAtMillis - a.occurredAtMillis);
+    loadedFile = name;
+
+    const prevMonth = selectedMonth;
+    const months = [...new Set(allTransactions.map((t) => monthKeyOf(t.occurredAtMillis)))]
+      .filter((m) => m !== "Unknown").sort().reverse();
+    const sel = el("monthSelect");
+    sel.innerHTML = `<option value="ALL">All Time</option>` +
+      months.map((m) => `<option value="${m}">${fmtMonth(m)}</option>`).join("");
+    selectedMonth = (preserveMonth && (prevMonth === "ALL" || months.includes(prevMonth))) ? prevMonth : "ALL";
+    sel.value = selectedMonth;
+
+    el("dropzoneSection").classList.add("hidden");
+    el("dashboardSection").classList.remove("hidden");
+    el("monthSelect").classList.remove("hidden");
+    el("exportCsvBtn").classList.remove("hidden");
+    el("loadNewFileBtn").classList.remove("hidden");
+    el("loadedFileName").textContent = name;
+    el("loadedMeta").textContent = `${allTransactions.length} entries across ${months.length || 1} month(s)`;
+    el("budgetsTitle").textContent = mode === "CLOUD" && currentUser
+      ? `Monthly Budgets (Synced · ${fmtMonth(activeBudgetMonthKey())})`
+      : "Monthly Budgets (Saved in Browser)";
+
+    render();
+  };
+
+  const detachCloudListeners = () => {
+    if (unsubTxs) { unsubTxs(); unsubTxs = null; }
+    if (unsubBudgets) { unsubBudgets(); unsubBudgets = null; }
+  };
+
+  const handleFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const records = parseBackupText(String(reader.result || ""), file.name);
+        if (!records.length) {
+          showError("No transactions found in that file. Export CediLedger_Backup.json or CediLedger_Transactions.csv from the Android app.");
+          return;
+        }
+        detachCloudListeners();
+        clearInfo();
+        loadData(records, file.name, "LOCAL");
+        updateAuthUi();
+      } catch (err) {
+        showError(`Could not parse ${file.name}: ${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const getMonthScoped = () => selectedMonth === "ALL"
+    ? allTransactions
+    : allTransactions.filter((t) => monthKeyOf(t.occurredAtMillis) === selectedMonth);
+
+  const renderTrendChart = () => {
+    const map = {};
+    allTransactions.filter((t) => t.status === "CONFIRMED").forEach((t) => {
+      const mk = monthKeyOf(t.occurredAtMillis);
+      if (mk === "Unknown") return;
+      if (!map[mk]) map[mk] = { mk, income: 0, expense: 0, fees: 0 };
+      if (t.entryKind === "PRINCIPAL" && t.type === "CREDIT") map[mk].income += t.amountPesewas;
+      else if (t.entryKind === "PRINCIPAL" && t.type === "DEBIT") map[mk].expense += t.amountPesewas;
+      else if (t.entryKind !== "PRINCIPAL") map[mk].fees += t.amountPesewas;
+    });
+    const points = Object.values(map).sort((a, b) => a.mk.localeCompare(b.mk)).slice(-6);
+    if (!points.length) {
+      el("trendChart").innerHTML = `<p style="color: var(--muted); font-size: 13px; padding: 36px 0; text-align:center;">No confirmed transactions to chart yet.</p>`;
+      return;
+    }
+    const maxVal = Math.max(100, ...points.map((p) => Math.max(p.income, p.expense + p.fees)));
+    const W = 640, H = 190, padB = 26, padT = 12, chartH = H - padB - padT;
+    const slotW = W / points.length;
+    const barW = Math.min(26, slotW * 0.28);
+
+    const bars = points.map((p, i) => {
+      const cx = slotW * i + slotW / 2;
+      const ih = (p.income / maxVal) * chartH;
+      const eh = (p.expense / maxVal) * chartH;
+      const fh = (p.fees / maxVal) * chartH;
+      const base = padT + chartH;
+      return `
+        <g>
+          ${ih > 0 ? `<rect x="${cx - barW - 3}" y="${base - ih}" width="${barW}" height="${ih}" rx="4" fill="var(--income)"><title>${fmtMonth(p.mk)} Income: ${fmtGhs(p.income)}</title></rect>` : ""}
+          ${eh > 0 ? `<rect x="${cx + 3}" y="${base - eh}" width="${barW}" height="${eh}" rx="4" fill="var(--expense)"><title>${fmtMonth(p.mk)} Spending: ${fmtGhs(p.expense)}</title></rect>` : ""}
+          ${fh > 0 ? `<rect x="${cx + 3}" y="${base - eh - fh}" width="${barW}" height="${Math.max(3, fh)}" rx="3" fill="var(--gold)"><title>${fmtMonth(p.mk)} Fees & E-Levy: ${fmtGhs(p.fees)}</title></rect>` : ""}
+          <text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${fmtShortMonth(p.mk)}</text>
+        </g>`;
+    }).join("");
+
+    el("trendChart").innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+        <line x1="0" y1="${padT + chartH}" x2="${W}" y2="${padT + chartH}" stroke="var(--border)" />
+        <line x1="0" y1="${padT + chartH / 2}" x2="${W}" y2="${padT + chartH / 2}" stroke="var(--border)" stroke-dasharray="4 4" opacity="0.6" />
+        ${bars}
+      </svg>`;
+  };
+
+  const renderBars = (containerId, entries, total, color) => {
+    const box = el(containerId);
+    if (!entries.length) {
+      box.innerHTML = `<p style="color: var(--muted); font-size: 13px; padding: 14px 0;">No entries in this period.</p>`;
+      return;
+    }
+    const maxVal = Math.max(1, ...entries.map((e) => e[1]));
+    box.innerHTML = entries.slice(0, 7).map(([label, val, badgeHtml]) => {
+      const pct = Math.min(100, (val / maxVal) * 100);
+      const share = total > 0 ? Math.round((val / total) * 100) : 0;
+      const barColor = label === "Fees & E-Levy" ? "var(--gold)" : color;
+      return `
+        <div class="bar-row">
+          <div class="bar-meta">
+            <span style="display:flex;align-items:center;gap:8px;">${badgeHtml || ""}${escHtml(label)}</span>
+            <span class="mono" style="font-weight:600;">${fmtGhs(val)} <span style="color:var(--muted);font-weight:400;">(${share}%)</span></span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${barColor};"></div></div>
+        </div>`;
+    }).join("");
+  };
+
+  const renderBudgets = (categoryMap, totalOutflow) => {
+    const box = el("budgetList");
+    const activeBudgets = getActiveBudgetsMap();
+    const keys = Object.keys(activeBudgets);
+    el("budgetsTitle").textContent = dataSourceMode === "CLOUD" && currentUser
+      ? `Monthly Budgets (Synced · ${fmtMonth(activeBudgetMonthKey())})`
+      : "Monthly Budgets (Saved in Browser)";
+
+    if (!keys.length) {
+      box.innerHTML = `<p style="color: var(--muted); font-size: 13px;">${dataSourceMode === "CLOUD" && currentUser ? "No cloud budgets set for this month yet. Add one above to sync across phone and laptop." : "Add monthly limits above to track spending against your goals on your laptop."}</p>`;
+      return;
+    }
+    box.innerHTML = keys.map((cat) => {
+      const entry = activeBudgets[cat];
+      const limit = entry.limitPesewas;
+      const spent = cat === "OVERALL" ? totalOutflow : (categoryMap[cat] || 0);
+      const ratio = limit > 0 ? spent / limit : 0;
+      const pct = Math.min(100, ratio * 100);
+      const color = ratio >= 1 ? "var(--expense)" : ratio >= ((entry.alertThresholdPercent || 80) / 100) ? "var(--gold)" : "var(--income)";
+      const badge = ratio >= 1 ? `<span class="pill pill-exp">Exceeded</span>` : ratio >= ((entry.alertThresholdPercent || 80) / 100) ? `<span class="pill pill-fee">Near Limit</span>` : `<span class="pill pill-inc">On Track</span>`;
+      return `
+        <div class="budget-item">
+          <div class="bar-meta">
+            <span style="font-weight:700;">${escHtml(cat === "OVERALL" ? "Overall Budget" : cat)} ${badge}</span>
+            <span style="display:flex;align-items:center;gap:10px;">
+              <span class="mono">${fmtGhs(spent)} / ${fmtGhs(limit)}</span>
+              <button class="btn" style="padding:3px 8px;font-size:11px;" data-del-budget="${escHtml(cat)}" data-budget-id="${escHtml(entry.id)}" type="button">×</button>
+            </span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
+        </div>`;
+    }).join("");
+
+    box.querySelectorAll("[data-del-budget]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cat = btn.dataset.delBudget;
+        const bid = btn.dataset.budgetId;
+        if (dataSourceMode === "CLOUD" && currentUser && fbDb && fbModules) {
+          try {
+            await fbModules.deleteDoc(fbModules.doc(fbDb, "users", currentUser.uid, "budgets", bid));
+          } catch (err) {
+            showError(`Could not delete cloud budget: ${err.message}`);
+          }
+        } else {
+          delete localBudgets[cat];
+          localStorage.setItem("cediledger_web_budgets", JSON.stringify(localBudgets));
+          render();
+        }
+      });
+    });
+  };
+
+  const getFilteredRows = (scoped) => {
+    const q = searchQuery.trim().toLowerCase();
+    return scoped.filter((t) => {
+      const okFilter =
+        selectedFilter === "ALL" ||
+        (selectedFilter === "EXPENSES" && t.entryKind === "PRINCIPAL" && t.type === "DEBIT") ||
+        (selectedFilter === "INCOME" && t.entryKind === "PRINCIPAL" && t.type === "CREDIT") ||
+        (selectedFilter === "FEES" && t.entryKind !== "PRINCIPAL") ||
+        (selectedFilter === "TRANSFERS" && t.type === "TRANSFER") ||
+        (selectedFilter === "REVIEW" && t.status === "NEEDS_REVIEW");
+      const okProv = selectedProvider === "ALL" || t.provider === selectedProvider;
+      const okQ = !q ||
+        (t.counterparty || "").toLowerCase().includes(q) ||
+        (t.category || "").toLowerCase().includes(q) ||
+        (t.reference || "").toLowerCase().includes(q) ||
+        (t.note || "").toLowerCase().includes(q) ||
+        PROVIDERS[t.provider].name.toLowerCase().includes(q);
+      return okFilter && okProv && okQ;
+    }).sort((a, b) => {
+      const av = a[sortKey] ?? "";
+      const bv = b[sortKey] ?? "";
+      const cmp = typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  };
+
+  const openDrawer = (tx) => {
+    const p = PROVIDERS[tx.provider] || PROVIDERS.OTHER;
+    const children = allTransactions.filter((t) => t.parentTransactionId && t.parentTransactionId === tx.id);
+    el("drawerTitle").textContent = tx.counterparty || p.name;
+    const childHtml = children.length ? `
+      <div style="margin-top:14px;background:var(--gold-soft);padding:12px;border-radius:12px;">
+        <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">Linked Charges (Tracked Separately)</div>
+        ${children.map((c) => `
+          <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;">
+            <span>${c.entryKind === "E_LEVY" ? "E-Levy / Tax" : "Service Fee"}</span>
+            <span class="mono" style="color:var(--gold);font-weight:700;">${fmtGhs(c.amountPesewas)}</span>
+          </div>`).join("")}
+      </div>` : "";
+    el("drawerBody").innerHTML = `
+      <div class="mono" style="font-size:28px;font-weight:800;margin-bottom:14px;color:${tx.type === "CREDIT" ? "var(--income)" : tx.entryKind !== "PRINCIPAL" ? "var(--gold)" : tx.type === "TRANSFER" ? "var(--transfer)" : "var(--expense)"}">
+        ${fmtGhs(tx.amountPesewas)}
+      </div>
+      <div class="detail-kv"><span>Provider</span><strong>${escHtml(p.name)}</strong></div>
+      <div class="detail-kv"><span>Entry Kind</span><strong>${escHtml(tx.entryKind)}</strong></div>
+      <div class="detail-kv"><span>Type</span><strong>${escHtml(tx.type)}</strong></div>
+      <div class="detail-kv"><span>Status</span><strong>${escHtml(tx.status)}</strong></div>
+      <div class="detail-kv"><span>Category</span><strong>${escHtml(tx.category)}</strong></div>
+      <div class="detail-kv"><span>Date</span><strong>${fmtDate(tx.occurredAtMillis)}</strong></div>
+      <div class="detail-kv"><span>Source</span><strong>${escHtml(tx.source)}</strong></div>
+      ${tx.balanceAfterPesewas != null ? `<div class="detail-kv"><span>Balance After</span><strong class="mono">${fmtGhs(tx.balanceAfterPesewas)}</strong></div>` : ""}
+      ${tx.reference ? `<div class="detail-kv"><span>Reference</span><strong>${escHtml(tx.reference)}</strong></div>` : ""}
+      ${tx.note ? `<div class="detail-kv"><span>Note</span><strong>${escHtml(tx.note)}</strong></div>` : ""}
+      ${childHtml}
+      ${tx.sanitizedExcerpt ? `<div class="excerpt-box">${escHtml(tx.sanitizedExcerpt)}</div>` : ""}
+    `;
+    el("detailBackdrop").classList.remove("hidden");
+  };
+
+  const render = () => {
+    const scoped = getMonthScoped();
+    const confirmed = scoped.filter((t) => t.status === "CONFIRMED");
+
+    const income = confirmed.filter((t) => t.entryKind === "PRINCIPAL" && t.type === "CREDIT");
+    const expenses = confirmed.filter((t) => t.entryKind === "PRINCIPAL" && t.type === "DEBIT");
+    const fees = confirmed.filter((t) => t.entryKind === "FEE");
+    const eLevy = confirmed.filter((t) => t.entryKind === "E_LEVY");
+
+    const incomeSum = income.reduce((s, t) => s + t.amountPesewas, 0);
+    const expenseSum = expenses.reduce((s, t) => s + t.amountPesewas, 0);
+    const feeSum = fees.reduce((s, t) => s + t.amountPesewas, 0);
+    const eLevySum = eLevy.reduce((s, t) => s + t.amountPesewas, 0);
+    const totalCharges = feeSum + eLevySum;
+    const totalOutflow = expenseSum + totalCharges;
+    const net = incomeSum - totalOutflow;
+
+    el("heroPeriodLabel").textContent = fmtMonth(selectedMonth);
+    el("kpiNet").textContent = fmtGhs(net, true);
+    el("kpiIncome").textContent = fmtGhs(incomeSum, true);
+    el("kpiIncomeCount").textContent = `${income.length} deposit(s)`;
+    el("kpiExpense").textContent = fmtGhs(expenseSum);
+    el("kpiExpenseCount").textContent = `${expenses.length} expense(s) (excl. transfers)`;
+    el("kpiCharges").textContent = fmtGhs(totalCharges);
+    el("kpiChargesSplit").textContent = `Fee ${fmtGhs(feeSum)} · E-Levy ${fmtGhs(eLevySum)}`;
+
+    const reviewCount = allTransactions.filter((t) => t.status === "NEEDS_REVIEW").length;
+    el("reviewBannerText").textContent = reviewCount > 0 ? `${reviewCount} entry(ies) flagged Needs Review` : "";
+
+    // Latest parsed balances per provider
+    const latestBal = {};
+    allTransactions.forEach((t) => {
+      if (t.balanceAfterPesewas != null) {
+        if (!latestBal[t.provider] || t.occurredAtMillis > latestBal[t.provider].occurredAtMillis) {
+          latestBal[t.provider] = t;
+        }
+      }
+    });
+    const balList = Object.values(latestBal).sort((a, b) => b.occurredAtMillis - a.occurredAtMillis);
+    const strip = el("balancesStrip");
+    if (balList.length) {
+      strip.classList.remove("hidden");
+      strip.innerHTML = balList.map((t) => {
+        const p = PROVIDERS[t.provider] || PROVIDERS.OTHER;
+        return `
+          <div class="bal-chip">
+            <div class="p-badge" style="background:${p.bg};color:${p.fg};">${p.short}</div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);">${p.name}</div>
+              <div class="mono" style="font-size:14px;font-weight:700;">${fmtGhs(t.balanceAfterPesewas)}</div>
+            </div>
+          </div>`;
+      }).join("");
+    } else {
+      strip.classList.add("hidden");
+    }
+
+    // Category spending
+    const catMap = {};
+    confirmed.forEach((t) => {
+      if (t.type === "DEBIT") {
+        const k = t.entryKind !== "PRINCIPAL" ? "Fees & E-Levy" : (t.category || "Other");
+        catMap[k] = (catMap[k] || 0) + t.amountPesewas;
+      }
+    });
+    const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    renderBars("categoryBars", catEntries, totalOutflow, "var(--primary)");
+
+    // Fees by provider
+    const feeProvMap = {};
+    [...fees, ...eLevy].forEach((t) => {
+      feeProvMap[t.provider] = (feeProvMap[t.provider] || 0) + t.amountPesewas;
+    });
+    const feeProvEntries = Object.entries(feeProvMap)
+      .sort((a, b) => b[1] - a[1])
+      .map(([prov, val]) => {
+        const p = PROVIDERS[prov] || PROVIDERS.OTHER;
+        return [p.name, val, `<span class="p-badge" style="width:22px;height:22px;font-size:9px;background:${p.bg};color:${p.fg};">${p.short}</span>`];
+      });
+    renderBars("feeByProvider", feeProvEntries, totalCharges, "var(--gold)");
+
+    renderTrendChart();
+    renderBudgets(catMap, totalOutflow);
+
+    // Table
+    const rows = getFilteredRows(scoped);
+    const filteredNet = rows.reduce((s, t) => s + (t.type === "CREDIT" ? t.amountPesewas : t.type === "TRANSFER" ? 0 : -t.amountPesewas), 0);
+    el("tableSummary").textContent = `${rows.length} rows · Net ${fmtGhs(filteredNet, true)}`;
+
+    const tbody = el("txTableBody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-row">No transactions match your filters.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map((t) => {
+      const p = PROVIDERS[t.provider] || PROVIDERS.OTHER;
+      const isChild = t.entryKind !== "PRINCIPAL";
+      const amtClass = isChild ? "amt-fee" : t.type === "CREDIT" ? "amt-pos" : t.type === "TRANSFER" ? "amt-trf" : "amt-neg";
+      const prefix = t.type === "CREDIT" ? "+" : t.type === "TRANSFER" ? "" : "-";
+      const pill = t.status === "NEEDS_REVIEW"
+        ? `<span class="pill pill-rev">Review</span>`
+        : isChild
+        ? `<span class="pill pill-fee">${t.entryKind === "E_LEVY" ? "E-Levy" : "Fee"}</span>`
+        : t.type === "CREDIT"
+        ? `<span class="pill pill-inc">Income</span>`
+        : t.type === "TRANSFER"
+        ? `<span class="pill pill-trf">Transfer</span>`
+        : `<span class="pill pill-exp">Expense</span>`;
+
+      return `
+        <tr class="tx-row ${isChild ? "tx-child" : ""}" data-id="${escHtml(t.id)}">
+          <td class="mono" style="white-space:nowrap;">${fmtDate(t.occurredAtMillis)}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;white-space:nowrap;">
+              <span class="p-badge" style="width:26px;height:26px;font-size:10px;background:${p.bg};color:${p.fg};">${p.short}</span>
+              <span>${p.name}</span>
+            </div>
+          </td>
+          <td><strong>${escHtml(t.counterparty || p.name)}</strong>${t.reference ? `<div style="font-size:11px;color:var(--muted);">Ref: ${escHtml(t.reference)}</div>` : ""}</td>
+          <td>${escHtml(t.category)}</td>
+          <td>${pill}</td>
+          <td class="mono text-right ${amtClass}" style="white-space:nowrap;">${prefix}${fmtGhs(t.amountPesewas)}</td>
+          <td class="mono text-right" style="color:var(--muted);white-space:nowrap;">${t.balanceAfterPesewas != null ? fmtGhs(t.balanceAfterPesewas) : "—"}</td>
+        </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("tr.tx-row").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        const tx = allTransactions.find((x) => x.id === tr.dataset.id);
+        if (tx) openDrawer(tx);
+      });
+    });
+  };
+
+  // Sample realistic Ghana demo dataset
+  const loadDemoData = () => {
+    const now = Date.now();
+    const day = 86400000;
+    const sample = [
+      { id: "d1", parentTransactionId: null, entryKind: "PRINCIPAL", type: "CREDIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "CALBANK", amountPesewas: 650000, balanceAfterPesewas: 842040, counterparty: "SALARY/DEC2026", category: "Salary", reference: "Payroll", occurredAtMillis: now - day * 12 },
+      { id: "d2", parentTransactionId: null, entryKind: "PRINCIPAL", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "MTN_MOMO", amountPesewas: 42500, balanceAfterPesewas: 184250, counterparty: "MELCOM OSU", category: "Groceries", reference: "Monthly groceries", occurredAtMillis: now - day * 2 },
+      { id: "d2f", parentTransactionId: "d2", entryKind: "FEE", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "MTN_MOMO", amountPesewas: 425, balanceAfterPesewas: null, counterparty: "MoMo Service Fee", category: "Fees & E-Levy", reference: "Monthly groceries", occurredAtMillis: now - day * 2 },
+      { id: "d2e", parentTransactionId: "d2", entryKind: "E_LEVY", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "MTN_MOMO", amountPesewas: 425, balanceAfterPesewas: null, counterparty: "E-Levy / Tax Charge", category: "Fees & E-Levy", reference: "Monthly groceries", occurredAtMillis: now - day * 2 },
+      { id: "d3", parentTransactionId: null, entryKind: "PRINCIPAL", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "TELECEL_CASH", amountPesewas: 22000, balanceAfterPesewas: 63520, counterparty: "ECG PREPAID", category: "Bills & Utilities", reference: "Meter #442", occurredAtMillis: now - day * 4 },
+      { id: "d3f", parentTransactionId: "d3", entryKind: "FEE", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "TELECEL_CASH", amountPesewas: 220, balanceAfterPesewas: null, counterparty: "Telecel Service Fee", category: "Fees & E-Levy", occurredAtMillis: now - day * 4 },
+      { id: "d3e", parentTransactionId: "d3", entryKind: "E_LEVY", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "TELECEL_CASH", amountPesewas: 220, balanceAfterPesewas: null, counterparty: "E-Levy / Tax Charge", category: "Fees & E-Levy", occurredAtMillis: now - day * 4 },
+      { id: "d4", parentTransactionId: null, entryKind: "PRINCIPAL", type: "TRANSFER", status: "CONFIRMED", source: "SMS_LIVE", provider: "GTBANK", amountPesewas: 150000, balanceAfterPesewas: 424085, counterparty: "SELF TRANSFER TO MOMO", category: "Transfers", reference: "Own wallet", occurredAtMillis: now - day * 6 },
+      { id: "d5", parentTransactionId: null, entryKind: "PRINCIPAL", type: "CREDIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "GCB", amountPesewas: 120000, balanceAfterPesewas: 435020, counterparty: "EPAY/FRM KOFI ASARE", category: "Client Payment", reference: "Inv 042", occurredAtMillis: now - day * 8 },
+      { id: "d6", parentTransactionId: null, entryKind: "PRINCIPAL", type: "DEBIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "FIDELITY", amountPesewas: 31500, balanceAfterPesewas: 118015, counterparty: "POS - Shell Airport", category: "Transport", reference: "Fuel", occurredAtMillis: now - day * 1 },
+      { id: "d7", parentTransactionId: null, entryKind: "PRINCIPAL", type: "CREDIT", status: "CONFIRMED", source: "SMS_LIVE", provider: "GHANAPAY", amountPesewas: 18500, balanceAfterPesewas: 51500, counterparty: "ABENA SIKA", category: "Gift", reference: "Contribution", occurredAtMillis: now - day * 5 },
+      { id: "d8", parentTransactionId: null, entryKind: "PRINCIPAL", type: "DEBIT", status: "NEEDS_REVIEW", source: "SMS_LIVE", provider: "MTN_MOMO", amountPesewas: 4500, balanceAfterPesewas: null, counterparty: "MTN MoMo", category: "Uncategorized", sanitizedExcerpt: "MoMo Promo Alert: Special merchant settlement GHS 45.00 processed on wallet.", occurredAtMillis: now - day * 3 },
+      { id: "d9", parentTransactionId: null, entryKind: "PRINCIPAL", type: "CREDIT", status: "CONFIRMED", source: "SMS_BACKFILL", provider: "CALBANK", amountPesewas: 620000, balanceAfterPesewas: null, counterparty: "SALARY/NOV2026", category: "Salary", occurredAtMillis: now - day * 40 },
+      { id: "d10", parentTransactionId: null, entryKind: "PRINCIPAL", type: "DEBIT", status: "CONFIRMED", source: "SMS_BACKFILL", provider: "MTN_MOMO", amountPesewas: 180000, balanceAfterPesewas: null, counterparty: "RENT/HOSTEL", category: "Rent & Housing", occurredAtMillis: now - day * 38 },
+      { id: "d10f", parentTransactionId: "d10", entryKind: "FEE", type: "DEBIT", status: "CONFIRMED", source: "SMS_BACKFILL", provider: "MTN_MOMO", amountPesewas: 1000, balanceAfterPesewas: null, counterparty: "MoMo Service Fee", category: "Fees & E-Levy", occurredAtMillis: now - day * 38 },
+      { id: "d10e", parentTransactionId: "d10", entryKind: "E_LEVY", type: "DEBIT", status: "CONFIRMED", source: "SMS_BACKFILL", provider: "MTN_MOMO", amountPesewas: 1800, balanceAfterPesewas: null, counterparty: "E-Levy / Tax Charge", category: "Fees & E-Levy", occurredAtMillis: now - day * 38 },
+    ];
+    detachCloudListeners();
+    clearInfo();
+    loadData(sample, "Sample Ghana Backup (Demo)", "DEMO");
+    updateAuthUi();
+  };
+
+  // --- Firebase Google Sign-In & Real-Time Firestore Sync ---
+  const isHttpOrigin = () => location.protocol === "http:" || location.protocol === "https:";
+
+  const updateAuthUi = () => {
+    const signedIn = Boolean(currentUser);
+    el("userPill").classList.toggle("hidden", !signedIn);
+    el("signOutBtn").classList.toggle("hidden", !signedIn);
+    el("topGoogleBtn").classList.toggle("hidden", signedIn);
+    el("syncCloudBtn").classList.toggle("hidden", !signedIn);
+    el("liveDot").style.display = (signedIn && dataSourceMode === "CLOUD") ? "inline-block" : "none";
+    el("syncCloudBtn").textContent = (signedIn && dataSourceMode === "CLOUD") ? "Refresh Cloud" : "Load Cloud Data";
+    if (signedIn) {
+      el("userEmail").textContent = currentUser.email || currentUser.displayName || "Google Account";
+      const av = el("userAvatar");
+      if (currentUser.photoURL) {
+        av.innerHTML = `<img src="${escHtml(currentUser.photoURL)}" alt="" referrerpolicy="no-referrer" />`;
+      } else {
+        av.textContent = (currentUser.displayName || currentUser.email || "C").charAt(0).toUpperCase();
+      }
+    }
+  };
+
+  const mapFirestoreTx = (docSnap) => {
+    const d = docSnap.data() || {};
+    if (d.deletedFlag === true) return null;
+    const provider = normalizeProvider(d.provider);
+    return {
+      id: docSnap.id,
+      parentTransactionId: d.parentTransactionId || null,
+      entryKind: String(d.entryKind || "PRINCIPAL").toUpperCase(),
+      type: String(d.type || "DEBIT").toUpperCase(),
+      status: String(d.status || "CONFIRMED").toUpperCase(),
+      source: d.source || "SMS_LIVE",
+      provider,
+      amountPesewas: Number.isFinite(Number(d.amountPesewas)) ? Math.round(Number(d.amountPesewas)) : 0,
+      balanceAfterPesewas: d.balanceAfterPesewas != null ? Math.round(Number(d.balanceAfterPesewas)) : null,
+      currency: d.currency || "GHS",
+      counterparty: d.counterparty || PROVIDERS[provider].name,
+      category: d.category || "Other",
+      reference: d.reference || "",
+      note: d.note || "",
+      sanitizedExcerpt: d.sanitizedExcerpt || "",
+      occurredAtMillis: Number(d.occurredAtMillis) || Date.now(),
+    };
+  };
+
+  const explainFirebaseError = (err) => {
+    const code = err?.code || "";
+    if (code === "auth/unauthorized-domain") {
+      return `Google Sign-In blocked for "${location.hostname}". Add it in Firebase Console → Authentication → Settings → Authorized domains, or run locally on http://localhost:8000.`;
+    }
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+      return "Sign-in was cancelled. Click Sign in with Google whenever you're ready.";
+    }
+    if (code === "permission-denied") {
+      return `Firestore denied read access for this account. Make sure you signed in with the same Google account used in the CediLedger Android app.`;
+    }
+    if (code === "failed-precondition" || code === "not-found") {
+      return `Could not reach Firestore database "${firebaseConfig.databaseId}". Verify Database ID in Cloud Config.`;
+    }
+    return err?.message || String(err);
+  };
+
+  const subscribeCloudData = (user) => {
+    detachCloudListeners();
+    clearError();
+    if (!fbDb || !fbModules || !user) return;
+    const { collection, onSnapshot } = fbModules;
+
+    showInfo(`Connected as <strong>${escHtml(user.email || user.displayName || "Google user")}</strong> · Syncing live from Firebase…`);
+
+    unsubTxs = onSnapshot(
+      collection(fbDb, "users", user.uid, "transactions"),
+      (snap) => {
+        const txs = [];
+        snap.forEach((docSnap) => {
+          const item = mapFirestoreTx(docSnap);
+          if (item) txs.push(item);
+        });
+        clearInfo();
+        loadData(txs, `Firebase Cloud (${user.email || "Live"})`, "CLOUD", true);
+        if (!txs.length) {
+          showInfo("Signed in to Firebase, but no synced transactions were found yet. Open the Android app and tap <strong>Sync Cloud</strong> in Tools → Safety &amp; Sync.");
+        }
+        updateAuthUi();
+      },
+      (err) => {
+        clearInfo();
+        showError(explainFirebaseError(err));
+      }
+    );
+
+    unsubBudgets = onSnapshot(
+      collection(fbDb, "users", user.uid, "budgets"),
+      (snap) => {
+        const list = [];
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() || {};
+          if (!d.category || !d.monthKey || !Number.isFinite(Number(d.limitPesewas))) return;
+          list.push({
+            id: docSnap.id,
+            category: d.category,
+            monthKey: d.monthKey,
+            limitPesewas: Math.round(Number(d.limitPesewas)),
+            alertThresholdPercent: Number(d.alertThresholdPercent) || 80,
+          });
+        });
+        cloudBudgets = list;
+        if (dataSourceMode === "CLOUD") render();
+      },
+      (err) => {
+        console.warn("Budget listener error:", err);
+      }
+    );
+  };
+
+  const initFirebase = async () => {
+    if (fbApp && fbAuth && fbDb && fbModules) return true;
+    if (!isHttpOrigin()) {
+      showInfo(
+        `To use Google Sign-In, open this dashboard from a local server instead of <code>file://</code>: run <code>python3 -m http.server 8000</code> in the folder containing this file, then visit <code>http://localhost:8000/${escHtml(location.pathname.split("/").pop() || "index.html")}</code>.`
+      );
+      return false;
+    }
+    try {
+      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import(`${base}/firebase-app.js`),
+        import(`${base}/firebase-auth.js`),
+        import(`${base}/firebase-firestore.js`),
+      ]);
+      fbModules = { ...appMod, ...authMod, ...fsMod };
+      const initCfg = {
+        apiKey: firebaseConfig.apiKey,
+        authDomain: firebaseConfig.authDomain,
+        projectId: firebaseConfig.projectId,
+        storageBucket: firebaseConfig.storageBucket || `${firebaseConfig.projectId}.firebasestorage.app`,
+        messagingSenderId: firebaseConfig.messagingSenderId || "7342450404",
+      };
+      if (firebaseConfig.appId) initCfg.appId = firebaseConfig.appId;
+
+      fbApp = appMod.initializeApp(initCfg, "cediledger-web");
+      fbAuth = authMod.getAuth(fbApp);
+      fbDb = firebaseConfig.databaseId
+        ? fsMod.getFirestore(fbApp, firebaseConfig.databaseId)
+        : fsMod.getFirestore(fbApp);
+
+      authMod.onAuthStateChanged(fbAuth, (user) => {
+        currentUser = user;
+        updateAuthUi();
+        if (user) {
+          subscribeCloudData(user);
+        } else {
+          detachCloudListeners();
+          cloudBudgets = [];
+          if (dataSourceMode === "CLOUD") {
+            allTransactions = [];
+            dataSourceMode = "LOCAL";
+            el("dashboardSection").classList.add("hidden");
+            el("dropzoneSection").classList.remove("hidden");
+            el("monthSelect").classList.add("hidden");
+            el("exportCsvBtn").classList.add("hidden");
+            el("loadNewFileBtn").classList.add("hidden");
+          }
+        }
+      });
+
+      // Handle redirect fallback result if any
+      authMod.getRedirectResult(fbAuth).catch((err) => {
+        if (err && err.code !== "auth/no-current-user") showError(explainFirebaseError(err));
+      });
+      return true;
+    } catch (err) {
+      showError(`Could not load Firebase SDK (check internet connection): ${err.message}`);
+      return false;
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    clearError();
+    const btnLabel = el("heroGoogleLabel");
+    if (btnLabel) btnLabel.textContent = "Connecting…";
+    const ready = await initFirebase();
+    if (!ready) {
+      if (btnLabel) btnLabel.textContent = "Continue with Google";
+      return;
+    }
+    try {
+      const provider = new fbModules.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await fbModules.signInWithPopup(fbAuth, provider);
+    } catch (err) {
+      if (err?.code === "auth/popup-blocked") {
+        const provider = new fbModules.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await fbModules.signInWithRedirect(fbAuth, provider);
+        return;
+      }
+      showError(explainFirebaseError(err));
+    } finally {
+      if (btnLabel) btnLabel.textContent = "Continue with Google";
+    }
+  };
+
+  const handleSignOut = async () => {
+    clearInfo();
+    clearError();
+    detachCloudListeners();
+    if (fbAuth && fbModules) {
+      try { await fbModules.signOut(fbAuth); } catch (err) { console.warn(err); }
+    }
+    currentUser = null;
+    updateAuthUi();
+  };
+
+  const openCloudConfig = () => {
+    el("cfgProjectId").value = firebaseConfig.projectId || "";
+    el("cfgAuthDomain").value = firebaseConfig.authDomain || "";
+    el("cfgApiKey").value = firebaseConfig.apiKey || "";
+    el("cfgDatabaseId").value = firebaseConfig.databaseId || "";
+    el("cfgAppId").value = firebaseConfig.appId || "";
+    el("cloudConfigBackdrop").classList.remove("hidden");
+  };
+
+  // Wire events
+  el("fileInput").addEventListener("change", (e) => handleFile(e.target.files[0]));
+  el("demoBtn").addEventListener("click", loadDemoData);
+  el("loadNewFileBtn").addEventListener("click", () => el("fileInput").click());
+  el("monthSelect").addEventListener("change", (e) => { selectedMonth = e.target.value; render(); });
+  el("providerSelect").addEventListener("change", (e) => { selectedProvider = e.target.value; render(); });
+  el("searchInput").addEventListener("input", (e) => { searchQuery = e.target.value; render(); });
+  el("closeDrawerBtn").addEventListener("click", () => el("detailBackdrop").classList.add("hidden"));
+  el("detailBackdrop").addEventListener("click", (e) => {
+    if (e.target === el("detailBackdrop")) el("detailBackdrop").classList.add("hidden");
+  });
+
+  el("typeChips").querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      el("typeChips").querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      selectedFilter = chip.dataset.filter;
+      render();
+    });
+  });
+
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (sortKey === key) sortDir = sortDir === "asc" ? "desc" : "asc";
+      else { sortKey = key; sortDir = "desc"; }
+      render();
+    });
+  });
+
+  el("topGoogleBtn").addEventListener("click", handleGoogleSignIn);
+  el("heroGoogleBtn").addEventListener("click", handleGoogleSignIn);
+  el("signOutBtn").addEventListener("click", handleSignOut);
+  el("syncCloudBtn").addEventListener("click", () => {
+    if (currentUser) subscribeCloudData(currentUser);
+  });
+  el("cloudConfigBtn").addEventListener("click", openCloudConfig);
+  el("closeCloudConfigBtn").addEventListener("click", () => el("cloudConfigBackdrop").classList.add("hidden"));
+  el("cloudConfigBackdrop").addEventListener("click", (e) => {
+    if (e.target === el("cloudConfigBackdrop")) el("cloudConfigBackdrop").classList.add("hidden");
+  });
+  el("resetCloudConfigBtn").addEventListener("click", () => {
+    localStorage.removeItem("cediledger_web_firebase_cfg");
+    firebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
+    openCloudConfig();
+  });
+  el("cloudConfigForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    firebaseConfig = {
+      ...firebaseConfig,
+      projectId: el("cfgProjectId").value.trim(),
+      authDomain: el("cfgAuthDomain").value.trim(),
+      apiKey: el("cfgApiKey").value.trim(),
+      databaseId: el("cfgDatabaseId").value.trim(),
+      appId: el("cfgAppId").value.trim(),
+    };
+    localStorage.setItem("cediledger_web_firebase_cfg", JSON.stringify(firebaseConfig));
+    el("cloudConfigBackdrop").classList.add("hidden");
+    showInfo("Cloud settings saved. Reload the page to reconnect with the updated Firebase configuration.");
+  });
+
+  el("budgetForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cat = el("budgetCategory").value;
+    const val = parseFloat(el("budgetLimit").value);
+    if (isNaN(val) || val <= 0) return;
+    const limitPesewas = Math.max(100, Math.round(val * 100));
+
+    if (dataSourceMode === "CLOUD" && currentUser && fbDb && fbModules) {
+      const monthKey = activeBudgetMonthKey();
+      const safeCat = cat.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60);
+      const budgetId = `budget_${monthKey}_${safeCat}`;
+      const docRef = fbModules.doc(fbDb, "users", currentUser.uid, "budgets", budgetId);
+      try {
+        const snap = await fbModules.getDoc(docRef);
+        const nowMs = Date.now();
+        if (snap.exists()) {
+          await fbModules.updateDoc(docRef, {
+            category: cat,
+            monthKey,
+            limitPesewas,
+            alertThresholdPercent: 80,
+            updatedAtMillis: nowMs,
+            updatedAt: fbModules.serverTimestamp(),
+          });
+        } else {
+          await fbModules.setDoc(docRef, {
+            userId: currentUser.uid,
+            category: cat,
+            monthKey,
+            limitPesewas,
+            alertThresholdPercent: 80,
+            updatedAtMillis: nowMs,
+            createdAt: fbModules.serverTimestamp(),
+            updatedAt: fbModules.serverTimestamp(),
+          });
+        }
+        el("budgetLimit").value = "";
+      } catch (err) {
+        showError(`Could not save cloud budget: ${explainFirebaseError(err)}`);
+      }
+    } else {
+      localBudgets[cat] = limitPesewas;
+      localStorage.setItem("cediledger_web_budgets", JSON.stringify(localBudgets));
+      el("budgetLimit").value = "";
+      render();
+    }
+  });
+
+  el("exportCsvBtn").addEventListener("click", () => {
+    const rows = getFilteredRows(getMonthScoped());
+    const esc = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const csv = [
+      "Date,Provider,EntryKind,Type,Status,AmountGHS,Counterparty,Category,Reference,Note,Source",
+      ...rows.map((t) => [
+        esc(fmtDate(t.occurredAtMillis)), esc(PROVIDERS[t.provider].name), t.entryKind, t.type,
+        t.status, (t.amountPesewas / 100).toFixed(2), esc(t.counterparty), esc(t.category),
+        esc(t.reference), esc(t.note), t.source
+      ].join(","))
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `CediLedger_Filtered_${selectedMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Drag & Drop
+  const dz = el("dropzone");
+  ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => {
+    e.preventDefault(); dz.classList.add("dragover");
+  }));
+  ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => {
+    e.preventDefault(); dz.classList.remove("dragover");
+  }));
+  dz.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFile(file);
+  });
+
+  // Theme toggle
+  const savedTheme = localStorage.getItem("cediledger_web_theme") || "light";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+  el("themeBtn").textContent = savedTheme === "dark" ? "Light Mode" : "Dark Mode";
+  el("themeBtn").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("cediledger_web_theme", next);
+    el("themeBtn").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+  });
+
+  // Restore Google session automatically when running on http:// or https://
+  if (isHttpOrigin()) {
+    initFirebase();
+  }
+})();
+</script>
+</body>
+</html>

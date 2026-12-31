@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "A personal Ghana Cedi transaction or linked fee/E-Levy entry synced for cloud backup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "parentTransactionId": { "type": "string", "description": "Optional parent transaction ID for FEE or E_LEVY entries." },
+        "entryKind": { "type": "string", "enum": ["PRINCIPAL", "FEE", "E_LEVY"] },
+        "type": { "type": "string", "enum": ["DEBIT", "CREDIT", "TRANSFER"] },
+        "status": { "type": "string", "enum": ["CONFIRMED", "NEEDS_REVIEW"] },
+        "source": { "type": "string", "enum": ["SMS_LIVE", "SMS_BACKFILL", "SMS_PASTED", "MANUAL"] },
+        "provider": { "type": "string", "enum": ["MTN_MOMO", "TELECEL_CASH", "GTBANK", "GHANAPAY", "GCB", "FIDELITY", "CALBANK", "OTHER"] },
+        "amountPesewas": { "type": "integer", "description": "Exact amount in minor units (pesewas)." },
+        "balanceAfterPesewas": { "type": "integer", "description": "Optional parsed balance in pesewas." },
+        "currency": { "type": "string", "enum": ["GHS"] },
+        "counterparty": { "type": "string" },
+        "category": { "type": "string" },
+        "reference": { "type": "string" },
+        "note": { "type": "string" },
+        "smsSender": { "type": "string" },
+        "sanitizedExcerpt": { "type": "string", "description": "Non-OTP excerpt of the financial alert." },
+        "smsFingerprint": { "type": "string", "description": "Deterministic SHA-256 deduplication hash." },
+        "occurredAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "deletedFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "entryKind", "type", "status", "source", "provider", "amountPesewas", "currency", "category", "occurredAtMillis", "updatedAtMillis", "deletedFlag", "createdAt", "updatedAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Monthly spending budget for a category or overall total.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "monthKey": { "type": "string", "description": "YYYY-MM format." },
+        "limitPesewas": { "type": "integer" },
+        "alertThresholdPercent": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "monthKey", "limitPesewas", "alertThresholdPercent", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "ParserRule": {
+      "title": "ParserRule",
+      "description": "Customizable regex parsing rule for Ghanaian bank or Mobile Money SMS alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "provider": { "type": "string", "enum": ["MTN_MOMO", "TELECEL_CASH", "GTBANK", "GHANAPAY", "GCB", "FIDELITY", "CALBANK", "OTHER"] },
+        "senderAliases": { "type": "array" },
+        "patternName": { "type": "string" },
+        "regexPattern": { "type": "string" },
+        "direction": { "type": "string", "enum": ["DEBIT", "CREDIT", "AUTO"] },
+        "sampleSms": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "builtIn": { "type": "boolean" },
+        "priority": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "provider", "senderAliases", "patternName", "regexPattern", "direction", "enabled", "builtIn", "priority", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "UserLedgerSettings": {
+      "title": "UserLedgerSettings",
+      "description": "User-configured self-transfer identifiers and OTP keyword guard list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ownPhoneNumbers": { "type": "array" },
+        "ownAccountSuffixes": { "type": "array" },
+        "ownNameAliases": { "type": "array" },
+        "otpKeywords": { "type": "array" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ownPhoneNumbers", "ownAccountSuffixes", "ownNameAliases", "otpKeywords", "updatedAtMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "User-isolated cloud backup of transactions, fees, and E-Levy entries."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "User-isolated monthly budgets."
+    },
+    "/users/{userId}/parserRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ParserRule" },
+      "description": "User-isolated custom and built-in SMS regex parsing rules."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserLedgerSettings" },
+      "description": "User-isolated self-transfer identifiers and OTP safety filter keywords."
+    }
+  }
+}

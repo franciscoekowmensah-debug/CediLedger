@@ -1,0 +1,6 @@
+{
+  "name": "CediLedger",
+  "description": "Personal Ghana SMS expense tracker for Mobile Money and bank alerts with separate fee and E-Levy tracking, budgets, regex rule editor, and Google Sign-In cloud backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
