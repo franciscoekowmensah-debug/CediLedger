@@ -62,8 +62,29 @@ class LedgerRepository(
         // Adopt any SMS caught by BroadcastReceiver before sign-in completed
         txDao.claimLocalTransactions(userId)
 
-        if (ruleDao.countForUser(userId) == 0) {
-            ruleDao.upsertAll(DefaultGhanaRules.buildDefaultRules(userId))
+        val defaults = DefaultGhanaRules.buildDefaultRules(userId)
+        val existingById = ruleDao.getAllRules(userId).associateBy { it.id }
+        val toUpsert = mutableListOf<ParserRuleEntity>()
+        for (defaultRule in defaults) {
+            val existing = existingById[defaultRule.id]
+            if (existing == null) {
+                toUpsert.add(defaultRule)
+            } else if (
+                existing.builtIn &&
+                DefaultGhanaRules.legacyRegexByRuleId[defaultRule.id]?.contains(existing.regexPattern) == true
+            ) {
+                toUpsert.add(
+                    defaultRule.copy(
+                        enabled = existing.enabled,
+                        priority = existing.priority,
+                        updatedAtMillis = System.currentTimeMillis(),
+                        syncState = SyncState.PENDING
+                    )
+                )
+            }
+        }
+        if (toUpsert.isNotEmpty()) {
+            ruleDao.upsertAll(toUpsert)
         }
         if (settingsDao.getSettings(userId) == null) {
             settingsDao.upsert(

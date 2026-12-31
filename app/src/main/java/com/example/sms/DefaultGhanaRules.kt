@@ -70,32 +70,64 @@ object DefaultGhanaRules {
             provider = FinancialProvider.TELECEL_CASH,
             senderAliasesPipe = "TelecelCash|Telecel|Vodafone|VodaCash|TCash",
             patternName = "TelecelCash Received",
-            regexPattern = "(?i)You have received GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) from (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Reference:\\s?(?<ref>[^.]+?)(?:\\.|$))?.*?(?:Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?",
+            regexPattern = "(?i)You have received GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) from (?<counterparty>.+?)(?:\\s+with transaction reference:\\s?(?<ref>.+?))?(?:\\s+on\\s+\\d{4}-\\d{2}-\\d{2}|\\.)",
             direction = RuleDirection.CREDIT,
-            sampleSms = "You have received GHS 150.00 from KWAME MENSAH (233201234567). Reference: Rent share. Current Telecel Cash Balance: GHS 320.50. Ref ID: TC-99823145. Fee: GHS 0.00.",
+            sampleSms = "0000015890726686 Confirmed. You have received GHS1,000.00 from MTN MOBILE MONEY with transaction reference: Transfer From: 233244875768-FRANCISEKOWYEBOAHMENSAH on 2026-12-30 at 09:19:57. Your Telecel Cash balance is GHS1,000.60..Stay alert. Never share your PIN or OTP with anyone or click unknown links. Protect your personal information.",
             enabled = true,
             builtIn = true,
             priority = 20,
             updatedAtMillis = now,
             syncState = SyncState.PENDING
         ),
-        // TelecelCash - Sent / Paid
+        // TelecelCash - Sent / Paid (supports both "sent GHS X to" and "GHS X sent to")
         ParserRuleEntity(
             id = "rule-telecel-sent",
             userId = userId,
             provider = FinancialProvider.TELECEL_CASH,
             senderAliasesPipe = "TelecelCash|Telecel|Vodafone|VodaCash|TCash",
             patternName = "TelecelCash Sent / Payment",
-            regexPattern = "(?i)(?:sent|paid) GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) to (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Fee:?\\s?GHS\\s?(?<fee>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:(?:E-?Levy|Tax):?\\s?GHS\\s?(?<elevy>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?",
+            regexPattern = "(?i)(?:(?:sent|paid)\\s+GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+)|GHS\\s?(?<amount2>[\\d,]+\\.\\d{2}|[\\d,]+)\\s+(?:sent|paid))\\s+to\\s+(?<counterparty>.+?)(?:\\s+on\\s+\\d{4}-\\d{2}-\\d{2}|\\.(?:\\s|$)|$)",
             direction = RuleDirection.DEBIT,
-            sampleSms = "You have sent GHS 85.00 to ECG PREPAID. Fee: GHS 0.85. E-Levy: GHS 0.85. Current Telecel Cash Balance: GHS 233.80. Ref ID: TC-77120411.",
+            sampleSms = "0000015898714287 Confirmed. GHS62.00 sent to 0207930935 MENSAH FRANCIS EKOW YEBOAH on GHANAPAY on 2026-12-30 at 20:19:21. Your Telecel Cash balance is GHS837.23. You were charged GHS0.37. Your E-levy charge is GHS0.00.Reference: savee.",
             enabled = true,
             builtIn = true,
             priority = 22,
             updatedAtMillis = now,
             syncState = SyncState.PENDING
         ),
-        // GTBank - Credit & Debit
+        // TelecelCash - Agent Withdrawal
+        ParserRuleEntity(
+            id = "rule-telecel-withdrawn",
+            userId = userId,
+            provider = FinancialProvider.TELECEL_CASH,
+            senderAliasesPipe = "TelecelCash|Telecel|Vodafone|VodaCash|TCash",
+            patternName = "TelecelCash Withdrawal",
+            regexPattern = "(?i)(?:You have\\s+)?withdrawn\\s+GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+)\\s+from\\s+(?<counterparty>.+?)(?:\\s+on\\s+\\d{4}-\\d{2}-\\d{2}|\\.(?:\\s|$)|$)",
+            direction = RuleDirection.DEBIT,
+            sampleSms = "0000015898619643 Confirmed. You have withdrawn GHS100.00 from G53672 - FRESH MIRACLE PHOTOS on 2026-12-30 at 20:12:34. Your Telecel Cash balance is GHS899.60.",
+            enabled = true,
+            builtIn = true,
+            priority = 24,
+            updatedAtMillis = now,
+            syncState = SyncState.PENDING
+        ),
+        // GTBank - Compact Acct/Amt/CR/DR Alert
+        ParserRuleEntity(
+            id = "rule-gtbank-acct-alert",
+            userId = userId,
+            provider = FinancialProvider.GTBANK,
+            senderAliasesPipe = "GTBank|GTB|GTBankGH|GTB Alert",
+            patternName = "GTBank Acct CR/DR Alert",
+            regexPattern = "(?i)Acct:\\s*\\S*?\\s*Amt:\\s*(?:GHS|GH₵|₵)\\s?(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+(?<direction>CR|DR|CREDIT|DEBIT)\\s*Desc:\\s*(?<counterparty>.+?)(?=\\s*Avail(?:able)?\\s*Bal|\\s*Bal(?:ance)?:|\\s*Date:|$)",
+            direction = RuleDirection.AUTO,
+            sampleSms = "Acct: 1********6503Amt: GHS 500  CR Desc: 692219906543_**/_GIP_SAVEEE _REF:692219906543_30/12/26 20:23:24 865-81Avail Bal: GHS 1741.32Date: 2026-12-30 8:23:25 PM",
+            enabled = true,
+            builtIn = true,
+            priority = 28,
+            updatedAtMillis = now,
+            syncState = SyncState.PENDING
+        ),
+        // GTBank - Credit & Debit (Verbose)
         ParserRuleEntity(
             id = "rule-gtbank-alert",
             userId = userId,
@@ -175,6 +207,16 @@ object DefaultGhanaRules {
             updatedAtMillis = now,
             syncState = SyncState.PENDING
         ),
+    )
+
+    // Unmodified legacy built-in regex strings that should auto-upgrade for existing installs
+    val legacyRegexByRuleId: Map<String, Set<String>> = mapOf(
+        "rule-telecel-received" to setOf(
+            "(?i)You have received GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) from (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Reference:\\s?(?<ref>[^.]+?)(?:\\.|$))?.*?(?:Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?"
+        ),
+        "rule-telecel-sent" to setOf(
+            "(?i)(?:sent|paid) GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) to (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Fee:?\\s?GHS\\s?(?<fee>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:(?:E-?Levy|Tax):?\\s?GHS\\s?(?<elevy>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?"
+        )
     )
 
     val sampleMessages: List<SampleSms> = listOf(

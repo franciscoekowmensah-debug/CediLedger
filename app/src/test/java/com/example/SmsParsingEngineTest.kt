@@ -91,4 +91,72 @@ class SmsParsingEngineTest {
             assertTrue("Expected Matched for $sender but got $res", res is ParseOutcome.Matched)
         }
     }
+
+    @Test
+    fun telecelCashRealWorldFormatsParseAndIgnoreSecurityDisclaimer() {
+        // 1. Received with anti-fraud disclaimer containing "PIN or OTP"
+        val received = "0000015890726686 Confirmed. You have received GHS1,000.00 from MTN MOBILE MONEY with transaction reference: Transfer From: 233244875768-FRANCISEKOWYEBOAHMENSAH on 2026-12-30 at 09:19:57. Your Telecel Cash balance is GHS1,000.60..Stay alert. Never share your PIN or OTP with anyone or click unknown links. Protect your personal information."
+        val r1 = SmsParsingEngine.parseSms(userId, "TelecelCash", received, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for Telecel received but got $r1", r1 is ParseOutcome.Matched)
+        val m1 = r1 as ParseOutcome.Matched
+        assertEquals(FinancialProvider.TELECEL_CASH, m1.principal.provider)
+        assertEquals(TransactionType.CREDIT, m1.principal.type)
+        assertEquals(100000L, m1.principal.amountPesewas)
+        assertEquals(100060L, m1.principal.balanceAfterPesewas)
+        assertEquals("MTN MOBILE MONEY", m1.principal.counterparty)
+        assertEquals("Transfer From: 233244875768-FRANCISEKOWYEBOAHMENSAH", m1.principal.reference)
+
+        // 2. Sent to GhanaPay with "You were charged GHS0.37" & "Your E-levy charge is GHS0.00"
+        val sentGhanaPay = "0000015898714287 Confirmed. GHS62.00 sent to 0207930935 MENSAH FRANCIS EKOW YEBOAH  on GHANAPAY on 2026-12-30 at 20:19:21. Your Telecel Cash balance is GHS837.23. You were charged GHS0.37. Your E-levy charge is GHS0.00. Sending money from Telecel Cash to Telecel Cash remains FREE on the Telecel Play App. Download the App https://telecel.me/TelecelPlayApp and continue to enjoy the convenience.Reference: savee. Sendi k3k3!"
+        val r2 = SmsParsingEngine.parseSms(userId, "TelecelCash", sentGhanaPay, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for Telecel GhanaPay sent but got $r2", r2 is ParseOutcome.Matched)
+        val m2 = r2 as ParseOutcome.Matched
+        assertEquals(TransactionType.DEBIT, m2.principal.type)
+        assertEquals(6200L, m2.principal.amountPesewas)
+        assertEquals(83723L, m2.principal.balanceAfterPesewas)
+        assertEquals("savee", m2.principal.reference)
+        assertEquals(37L, m2.feeEntry?.amountPesewas)
+        assertEquals(null, m2.eLevyEntry)
+
+        // 3. Sent to MTN MoMo
+        val sentMtn = "0000015843895455 Confirmed. GHS72.00 sent to 0243367425 - HARRIET YEBOAH MENSAH on MTN MOBILE MONEY on 2026-12-26 at 11:10:01. Your Telecel Cash balance is GHS111.60. You were charged GHS0.43. Your E-levy charge is GHS0.00. Sending money from Telecel Cash to Telecel Cash remains FREE on the Telecel Play App. Download the App https://telecel.me/TelecelPlayApp and continue to enjoy the convenience.Reference: Tithe. Sendi k3k3!"
+        val r3 = SmsParsingEngine.parseSms(userId, "TelecelCash", sentMtn, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for Telecel MTN sent but got $r3", r3 is ParseOutcome.Matched)
+        val m3 = r3 as ParseOutcome.Matched
+        assertEquals(7200L, m3.principal.amountPesewas)
+        assertEquals(11160L, m3.principal.balanceAfterPesewas)
+        assertEquals("Tithe", m3.principal.reference)
+        assertEquals(43L, m3.feeEntry?.amountPesewas)
+
+        // 4. Agent Withdrawal
+        val withdrawn = "0000015898619643 Confirmed. You have withdrawn GHS100.00 from G53672 - FRESH   MIRACLE  PHOTOS on 2026-12-30 at 20:12:34. Your Telecel Cash balance is GHS899.60."
+        val r4 = SmsParsingEngine.parseSms(userId, "TelecelCash", withdrawn, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for Telecel withdrawal but got $r4", r4 is ParseOutcome.Matched)
+        val m4 = r4 as ParseOutcome.Matched
+        assertEquals(TransactionType.DEBIT, m4.principal.type)
+        assertEquals(10000L, m4.principal.amountPesewas)
+        assertEquals(89960L, m4.principal.balanceAfterPesewas)
+        assertEquals("G53672 - FRESH MIRACLE PHOTOS", m4.principal.counterparty)
+    }
+
+    @Test
+    fun gtBankCompactAcctFormatParsesCleanly() {
+        val body = "Acct: 1********6503Amt: GHS 500  CR Desc: 692219906543_**/_GIP_SAVEEE _REF:692219906543_30/12/26 20:23:24 865-81Avail Bal: GHS 1741.32Date: 2026-12-30 8:23:25 PM"
+        val res = SmsParsingEngine.parseSms(userId, "GTBank", body, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for GTBank compact alert but got $res", res is ParseOutcome.Matched)
+        val m = res as ParseOutcome.Matched
+        assertEquals(FinancialProvider.GTBANK, m.principal.provider)
+        assertEquals(TransactionType.CREDIT, m.principal.type)
+        assertEquals(50000L, m.principal.amountPesewas)
+        assertEquals(174132L, m.principal.balanceAfterPesewas)
+        assertTrue(m.principal.counterparty!!.contains("GIP_SAVEEE"))
+        assertEquals("692219906543_30/12/26", m.principal.reference)
+    }
+
+    @Test
+    fun realOtpWithDisclaimerIsStillBlocked() {
+        val body = "Never share your OTP 482910 with anyone. It expires in 5 minutes."
+        val res = SmsParsingEngine.parseSms(userId, "TelecelCash", body, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected BlockedOtp for real OTP containing digits but got $res", res is ParseOutcome.BlockedOtp)
+    }
 }

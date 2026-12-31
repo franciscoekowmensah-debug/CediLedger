@@ -190,13 +190,33 @@ object SmsParsingEngine {
         return null
     }
 
+    /**
+     * Removes standard bank/MoMo anti-fraud boilerplate disclaimers (e.g. "Stay alert. Never share
+     * your PIN or OTP with anyone...") strictly for OTP scanning so legitimate transaction alerts
+     * are not falsely blocked. Any message with an actual code/digits near OTP/PIN/code remains intact.
+     */
+    internal fun stripSecurityDisclaimers(body: String): String {
+        val disclaimerPatterns = listOf(
+            Regex("(?i)stay\\s+alert[.!]?\\s*"),
+            Regex("(?i)(?:never|do\\s+not|don't)\\s+share\\s+(?:your|this)?\\s*(?:pin|otp|password|passcode|code|credentials)(?:\\s+(?:or|and|/)\\s*(?:your|this)?\\s*(?:pin|otp|password|passcode|code|credentials))*\\s+(?:with|to)\\s+anyone[^.]*(?:\\.|$)"),
+            Regex("(?i)protect\\s+your\\s+personal\\s+information[.!]?"),
+            Regex("(?i)(?:or\\s+)?click\\s+(?:on\\s+)?unknown\\s+links[.!]?")
+        )
+        var cleaned = body
+        for (p in disclaimerPatterns) {
+            cleaned = p.replace(cleaned, " ")
+        }
+        return cleaned
+    }
+
     fun findOtpKeyword(body: String, keywords: List<String>): String? {
-        val lower = body.lowercase()
+        val scanText = stripSecurityDisclaimers(body)
+        val lower = scanText.lowercase()
         return keywords.firstOrNull { kw ->
             val clean = kw.trim().lowercase()
             if (clean.isEmpty()) return@firstOrNull false
             if (clean.length <= 4 && clean.all { it.isLetterOrDigit() }) {
-                Regex("\\b${Regex.escape(clean)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(body)
+                Regex("\\b${Regex.escape(clean)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(scanText)
             } else {
                 lower.contains(clean)
             }
@@ -364,28 +384,38 @@ object SmsParsingEngine {
                 return if (idx <= matcher.groupCount()) matcher.group(idx)?.trim()?.takeIf { it.isNotEmpty() } else null
             }
 
-            val rawAmount = group("amount") ?: (if (matcher.groupCount() >= 1) matcher.group(1)?.trim() else null)
+            val rawAmount = group("amount")
+                ?: group("amount2")
+                ?: (if (matcher.groupCount() >= 1) matcher.group(1)?.trim() else null)
             val amountPesewas = rawAmount?.let { MoneyFormatter.parseToPesewas(it) } ?: continue
 
-            val rawFee = group("fee") ?: Regex("(?i)(?:Fee(?:\\s+charged)?|Charges?):?\\s*(?:GHS|GH₵|₵)\\s?([\\d,]+(?:\\.\\d{1,2})?)")
-                .find(body)?.groupValues?.getOrNull(1)
+            val rawFee = group("fee") ?: Regex(
+                "(?i)(?:You\\s+were\\s+charged|Fee(?:\\s+charged)?|Charges?)\\s*:?\\s*(?:is\\s+)?(?:GHS|GH₵|₵)\\s?([\\d,]+(?:\\.\\d{1,2})?)"
+            ).find(body)?.groupValues?.getOrNull(1)
             val feePesewas = rawFee?.let { MoneyFormatter.parseToPesewas(it) } ?: 0L
 
-            val rawELevy = group("elevy") ?: Regex("(?i)(?:E-?Levy|Tax(?:\\s+charged)?):?\\s*(?:GHS|GH₵|₵)\\s?([\\d,]+(?:\\.\\d{1,2})?)")
-                .find(body)?.groupValues?.getOrNull(1)
+            val rawELevy = group("elevy") ?: Regex(
+                "(?i)(?:Your\\s+)?(?:E-?Levy|Tax)(?:\\s+charge(?:d)?)?(?:\\s+is)?\\s*:?\\s*(?:GHS|GH₵|₵)\\s?([\\d,]+(?:\\.\\d{1,2})?)"
+            ).find(body)?.groupValues?.getOrNull(1)
             val eLevyPesewas = rawELevy?.let { MoneyFormatter.parseToPesewas(it) } ?: 0L
 
-            val rawBalance = group("balance") ?: Regex("(?i)(?:Total\\s+)?(?:Current|Available|Avail|Wallet)?\\s*(?:Telecel\\s+Cash\\s+)?Bal(?:ance)?(?:\\(GHS\\))?:?\\s*(?:GHS|GH₵|₵)?\\s?([\\d,]+\\.\\d{2}|[\\d,]+)")
-                .find(body)?.groupValues?.getOrNull(1)
+            val rawBalance = group("balance") ?: Regex(
+                "(?i)(?:Total\\s+)?(?:Current|Available|Avail|Wallet)?\\s*(?:Telecel\\s+Cash\\s+)?Bal(?:ance)?(?:\\(GHS\\))?(?:\\s+is)?\\s*:?\\s*(?:GHS|GH₵|₵)?\\s?([\\d,]+\\.\\d{2}|[\\d,]+)"
+            ).find(body)?.groupValues?.getOrNull(1)
             val balancePesewas = rawBalance?.let { MoneyFormatter.parseToPesewas(it) }
 
             val counterparty = group("counterparty")
                 ?.replace(Regex("\\s+successful$", RegexOption.IGNORE_CASE), "")
+                ?.replace(Regex("\\s+"), " ")
                 ?.trim()
                 ?.take(150)
 
-            val reference = (group("ref") ?: Regex("(?i)\\bRef(?:erence)?:\\s?([^.]+)")
-                .find(body)?.groupValues?.getOrNull(1))
+            val rawRef = group("ref")
+                ?: Regex("(?i)(?:with\\s+transaction\\s+reference:|\\bRef(?:erence)?:)\\s*([^.]+?)(?=\\s+on\\s+\\d{4}-\\d{2}-\\d{2}|\\s*Avail(?:able)?\\s*Bal|\\s*Date:|\\.|$)")
+                    .find(body)?.groupValues?.getOrNull(1)
+                ?: Regex("(?i)_REF:\\s*([^\\s]+)").find(body)?.groupValues?.getOrNull(1)
+            val reference = rawRef
+                ?.replace(Regex("\\s+"), " ")
                 ?.trim()
                 ?.take(150)
 
