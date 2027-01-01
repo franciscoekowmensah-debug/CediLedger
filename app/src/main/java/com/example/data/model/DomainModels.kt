@@ -132,7 +132,8 @@ enum class TransactionSource {
 enum class RuleDirection {
     DEBIT,
     CREDIT,
-    AUTO;
+    AUTO,
+    IGNORE;
 
     companion object {
         fun fromRaw(raw: String?): RuleDirection =

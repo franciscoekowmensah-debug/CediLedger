@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.ParserRuleEntity
 import com.example.data.model.LedgerCategories
 import com.example.data.model.MoneyFormatter
+import com.example.data.model.RuleDirection
 import com.example.sms.DefaultGhanaRules
 import com.example.sms.ParseOutcome
 import com.example.sms.ParseTraceStep
@@ -291,6 +292,11 @@ private fun SmsPasteTesterTab(
                             ledgerColors.expenseContainer,
                             ledgerColors.expense
                         )
+                        is ParseOutcome.IgnoredByRule -> Triple(
+                            "Ignored · Rule \"${lastOutcome.ruleUsed.patternName}\"",
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         is ParseOutcome.IgnoredNonFinancial -> Triple(
                             "Ignored · Non-Financial Sender",
                             MaterialTheme.colorScheme.surfaceVariant,
@@ -327,6 +333,7 @@ private fun SmsPasteTesterTab(
                                 is ParseOutcome.Matched -> lastOutcome.trace
                                 is ParseOutcome.NeedsReview -> lastOutcome.trace
                                 is ParseOutcome.BlockedOtp -> lastOutcome.trace
+                                is ParseOutcome.IgnoredByRule -> lastOutcome.trace
                                 is ParseOutcome.IgnoredNonFinancial -> lastOutcome.trace
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -512,8 +519,16 @@ private fun RegexRulesTab(
                                 )
                                 MiniPill(
                                     text = rule.direction.name,
-                                    bg = MaterialTheme.colorScheme.primaryContainer,
-                                    fg = MaterialTheme.colorScheme.primary
+                                    bg = if (rule.direction == RuleDirection.IGNORE) {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                    fg = if (rule.direction == RuleDirection.IGNORE) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
                                 )
                             }
                             Text(

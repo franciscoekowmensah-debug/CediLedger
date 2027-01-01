@@ -15,7 +15,8 @@ data class InboxScanSummary(
     val flaggedReviewCount: Int,
     val blockedOtpCount: Int,
     val skippedDuplicateCount: Int,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val ignoredPromoCount: Int = 0
 )
 
 object SmsInboxScanner {
@@ -52,6 +53,7 @@ object SmsInboxScanner {
         var feesSplit = 0
         var flagged = 0
         var blockedOtp = 0
+        var ignoredPromo = 0
         var skippedDup = 0
 
         try {
@@ -96,6 +98,7 @@ object SmsInboxScanner {
 
                     when (outcome) {
                         is ParseOutcome.BlockedOtp -> blockedOtp++
+                        is ParseOutcome.IgnoredByRule -> ignoredPromo++
                         is ParseOutcome.IgnoredNonFinancial -> Unit
                         is ParseOutcome.Matched -> {
                             val fp = outcome.principal.smsFingerprint
@@ -131,7 +134,8 @@ object SmsInboxScanner {
                 feesSplitCount = feesSplit,
                 flaggedReviewCount = flagged,
                 blockedOtpCount = blockedOtp,
-                skippedDuplicateCount = skippedDup
+                skippedDuplicateCount = skippedDup,
+                ignoredPromoCount = ignoredPromo
             )
         } catch (e: SecurityException) {
             InboxScanSummary(0, 0, 0, 0, 0, 0, "SMS permission not granted.")

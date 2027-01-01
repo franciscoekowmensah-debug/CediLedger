@@ -398,12 +398,14 @@ private fun CediLedgerHome(
                                     activityInitialFilter = ActivityFilter.ALL
                                     destination = AppDestination.ACTIVITY
                                 },
-                                onSelectTransaction = { selectedTx = it }
+                                onSelectTransaction = { selectedTx = it },
+                                onDeleteTransactions = viewModel::deleteTransactions
                             )
                             AppDestination.ACTIVITY -> ActivityScreen(
                                 state = state,
                                 initialFilter = activityInitialFilter,
-                                onSelectTransaction = { selectedTx = it }
+                                onSelectTransaction = { selectedTx = it },
+                                onDeleteTransactions = viewModel::deleteTransactions
                             )
                             AppDestination.BUDGETS -> BudgetsScreen(
                                 state = state,

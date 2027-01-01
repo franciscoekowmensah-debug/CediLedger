@@ -378,6 +378,16 @@ class LedgerViewModel(
         }
     }
 
+    fun deleteTransactions(txIds: Collection<String>) {
+        if (txIds.isEmpty()) return
+        viewModelScope.launch {
+            val count = txIds.size
+            repository.deleteTransactions(currentUserId, txIds)
+            _snackbarEvents.emit("Deleted $count ${if (count == 1) "entry" else "entries"} & linked charges")
+            syncCloud(silent = true)
+        }
+    }
+
     fun testSmsInput(sender: String, body: String) {
         viewModelScope.launch {
             if (sender.isBlank() || body.isBlank()) {
@@ -427,6 +437,7 @@ class LedgerViewModel(
                     if (summary.feesSplitCount > 0) append(" (${summary.feesSplitCount} fees/E-Levy split)")
                     if (summary.flaggedReviewCount > 0) append(" · ${summary.flaggedReviewCount} review")
                     if (summary.blockedOtpCount > 0) append(" · ${summary.blockedOtpCount} OTPs blocked")
+                    if (summary.ignoredPromoCount > 0) append(" · ${summary.ignoredPromoCount} ignored")
                     if (summary.skippedDuplicateCount > 0) append(" · ${summary.skippedDuplicateCount} dupes skipped")
                 }
             }

@@ -636,14 +636,28 @@ fun RuleEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 RuleDirection.entries.forEach { dir ->
                     FilterChip(
                         selected = direction == dir,
                         onClick = { direction = dir },
-                        label = { Text(dir.name) }
+                        label = { Text(dir.name) },
+                        modifier = Modifier.testTag("rule_direction_${dir.name.lowercase()}")
                     )
                 }
+            }
+
+            if (direction == RuleDirection.IGNORE) {
+                Text(
+                    text = "Matching promotional or noise SMS will be skipped completely (not saved or flagged for review). No (?<amount>...) group is required.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             OutlinedTextField(
@@ -693,7 +707,7 @@ fun RuleEditorSheet(
                         sampleSms.takeIf { it.isNotBlank() },
                         enabled,
                         existingRule?.builtIn ?: false,
-                        existingRule?.priority ?: 80
+                        existingRule?.priority ?: if (direction == RuleDirection.IGNORE) 5 else 80
                     ) { result ->
                         if (result.isSuccess) onDismiss()
                         else errorText = result.exceptionOrNull()?.localizedMessage ?: "Invalid regex."

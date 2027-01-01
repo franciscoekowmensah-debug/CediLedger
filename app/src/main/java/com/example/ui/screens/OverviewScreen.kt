@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +61,9 @@ import com.example.data.model.MoneyFormatter
 import com.example.ui.BudgetStatus
 import com.example.ui.LedgerUiState
 import com.example.ui.ProviderBalance
+import com.example.ui.components.ConfirmBatchDeleteDialog
 import com.example.ui.components.EmptyLedgerCard
+import com.example.ui.components.MultiSelectActionBar
 import com.example.ui.components.ProviderBadge
 import com.example.ui.components.SixMonthCashflowChart
 import com.example.ui.components.TransactionRowCard
@@ -79,11 +86,45 @@ fun OverviewScreen(
     onOpenBudgets: () -> Unit,
     onOpenAllActivity: () -> Unit,
     onSelectTransaction: (TransactionEntity) -> Unit,
+    onDeleteTransactions: (Collection<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ledgerColors = LocalLedgerColors.current
     val totalCharges = state.monthFeesPesewas + state.monthELevyPesewas
     val recent = state.transactions.take(8)
+
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val validIds = remember(recent) { recent.map { it.id }.toSet() }
+    val activeSelectedIds = remember(selectedIds, validIds) { selectedIds.intersect(validIds) }
+
+    fun exitSelection() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    fun toggleSelection(id: String) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        if (selectedIds.isEmpty()) selectionMode = false
+    }
+
+    BackHandler(enabled = selectionMode) {
+        exitSelection()
+    }
+
+    if (showDeleteConfirm && activeSelectedIds.isNotEmpty()) {
+        ConfirmBatchDeleteDialog(
+            count = activeSelectedIds.size,
+            onConfirm = {
+                onDeleteTransactions(activeSelectedIds)
+                showDeleteConfirm = false
+                exitSelection()
+            },
+            onDismiss = { showDeleteConfirm = false }
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -459,13 +500,38 @@ fun OverviewScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (state.transactions.isNotEmpty()) {
-                    TextButton(
-                        onClick = onOpenAllActivity,
-                        modifier = Modifier.testTag("overview_see_all_button")
-                    ) {
-                        Text("See all")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                if (selectionMode) exitSelection() else selectionMode = true
+                            },
+                            modifier = Modifier.testTag("overview_select_mode_button")
+                        ) {
+                            Text(if (selectionMode) "Done" else "Select")
+                        }
+                        TextButton(
+                            onClick = onOpenAllActivity,
+                            modifier = Modifier.testTag("overview_see_all_button")
+                        ) {
+                            Text("See all")
+                        }
                     }
                 }
+            }
+        }
+
+        if (selectionMode && recent.isNotEmpty()) {
+            item {
+                val allSelected = activeSelectedIds.size == recent.size
+                MultiSelectActionBar(
+                    selectedCount = activeSelectedIds.size,
+                    allSelected = allSelected,
+                    onToggleSelectAll = {
+                        selectedIds = if (allSelected) emptySet() else recent.map { it.id }.toSet()
+                    },
+                    onDelete = { showDeleteConfirm = true },
+                    onCancel = { exitSelection() }
+                )
             }
         }
 
@@ -488,7 +554,23 @@ fun OverviewScreen(
             }
         } else {
             items(recent, key = { it.id }) { tx ->
-                TransactionRowCard(tx = tx, onClick = { onSelectTransaction(tx) })
+                val isSelected = tx.id in activeSelectedIds
+                TransactionRowCard(
+                    tx = tx,
+                    selectionMode = selectionMode,
+                    isSelected = isSelected,
+                    onClick = {
+                        if (selectionMode) toggleSelection(tx.id) else onSelectTransaction(tx)
+                    },
+                    onLongClick = {
+                        if (!selectionMode) {
+                            selectionMode = true
+                            selectedIds = setOf(tx.id)
+                        } else {
+                            toggleSelection(tx.id)
+                        }
+                    }
+                )
             }
         }
     }

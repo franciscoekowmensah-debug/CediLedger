@@ -56,7 +56,7 @@
         "senderAliases": { "type": "array" },
         "patternName": { "type": "string" },
         "regexPattern": { "type": "string" },
-        "direction": { "type": "string", "enum": ["DEBIT", "CREDIT", "AUTO"] },
+        "direction": { "type": "string", "enum": ["DEBIT", "CREDIT", "AUTO", "IGNORE"] },
         "sampleSms": { "type": "string" },
         "enabled": { "type": "boolean" },
         "builtIn": { "type": "boolean" },

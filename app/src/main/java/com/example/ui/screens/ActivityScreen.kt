@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,11 +26,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -41,7 +44,9 @@ import com.example.data.model.TransactionStatus
 import com.example.data.model.TransactionType
 import com.example.ui.ActivityFilter
 import com.example.ui.LedgerUiState
+import com.example.ui.components.ConfirmBatchDeleteDialog
 import com.example.ui.components.EmptyLedgerCard
+import com.example.ui.components.MultiSelectActionBar
 import com.example.ui.components.TransactionRowCard
 import com.example.ui.theme.MoneyTextStyleSmall
 
@@ -50,11 +55,15 @@ fun ActivityScreen(
     state: LedgerUiState,
     initialFilter: ActivityFilter = ActivityFilter.ALL,
     onSelectTransaction: (TransactionEntity) -> Unit,
+    onDeleteTransactions: (Collection<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var selectedProvider by remember { mutableStateOf<FinancialProvider?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val filtered = remember(state.transactions, searchQuery, selectedFilter, selectedProvider) {
         state.transactions.filter { tx ->
@@ -86,6 +95,35 @@ fun ActivityScreen(
                 else -> -tx.amountPesewas
             }
         }
+    }
+
+    val filteredIds = remember(filtered) { filtered.map { it.id }.toSet() }
+    val activeSelectedIds = remember(selectedIds, filteredIds) { selectedIds.intersect(filteredIds) }
+
+    fun exitSelection() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    fun toggleSelection(id: String) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        if (selectedIds.isEmpty()) selectionMode = false
+    }
+
+    BackHandler(enabled = selectionMode) {
+        exitSelection()
+    }
+
+    if (showDeleteConfirm && activeSelectedIds.isNotEmpty()) {
+        ConfirmBatchDeleteDialog(
+            count = activeSelectedIds.size,
+            onConfirm = {
+                onDeleteTransactions(activeSelectedIds)
+                showDeleteConfirm = false
+                exitSelection()
+            },
+            onDismiss = { showDeleteConfirm = false }
+        )
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -163,20 +201,49 @@ fun ActivityScreen(
                     }
             }
 
-            // Summary Row
+            // Summary Row + Select Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = "Net: ${MoneyFormatter.formatGhs(filteredSum, showPlus = true)}",
-                    style = MoneyTextStyleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Net: ${MoneyFormatter.formatGhs(filteredSum, showPlus = true)}",
+                        style = MoneyTextStyleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (filtered.isNotEmpty()) {
+                        TextButton(
+                            onClick = {
+                                if (selectionMode) exitSelection() else selectionMode = true
+                            },
+                            modifier = Modifier.testTag("activity_select_mode_button")
+                        ) {
+                            Text(if (selectionMode) "Done" else "Select")
+                        }
+                    }
+                }
+            }
+
+            if (selectionMode && filtered.isNotEmpty()) {
+                val allSelected = activeSelectedIds.size == filtered.size
+                MultiSelectActionBar(
+                    selectedCount = activeSelectedIds.size,
+                    allSelected = allSelected,
+                    onToggleSelectAll = {
+                        selectedIds = if (allSelected) emptySet() else filtered.map { it.id }.toSet()
+                    },
+                    onDelete = { showDeleteConfirm = true },
+                    onCancel = { exitSelection() }
                 )
             }
         }
@@ -200,7 +267,23 @@ fun ActivityScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { tx ->
-                    TransactionRowCard(tx = tx, onClick = { onSelectTransaction(tx) })
+                    val isSelected = tx.id in activeSelectedIds
+                    TransactionRowCard(
+                        tx = tx,
+                        selectionMode = selectionMode,
+                        isSelected = isSelected,
+                        onClick = {
+                            if (selectionMode) toggleSelection(tx.id) else onSelectTransaction(tx)
+                        },
+                        onLongClick = {
+                            if (!selectionMode) {
+                                selectionMode = true
+                                selectedIds = setOf(tx.id)
+                            } else {
+                                toggleSelection(tx.id)
+                            }
+                        }
+                    )
                 }
             }
         }

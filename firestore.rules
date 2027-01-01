@@ -87,7 +87,7 @@ service cloud.firestore {
         isValidStringList(data.senderAliases, 20) &&
         data.patternName is string && data.patternName.size() >= 1 && data.patternName.size() <= 100 &&
         data.regexPattern is string && data.regexPattern.size() >= 1 && data.regexPattern.size() <= 1500 &&
-        data.direction in ['DEBIT', 'CREDIT', 'AUTO'] &&
+        data.direction in ['DEBIT', 'CREDIT', 'AUTO', 'IGNORE'] &&
         data.enabled is bool &&
         data.builtIn is bool &&
         data.priority is int && data.priority >= 0 && data.priority <= 1000 &&

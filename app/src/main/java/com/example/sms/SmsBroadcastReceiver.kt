@@ -62,6 +62,9 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                         is ParseOutcome.BlockedOtp -> {
                             Log.i(TAG, "Blocked OTP/auth SMS from $sender (keyword: ${outcome.matchedKeyword})")
                         }
+                        is ParseOutcome.IgnoredByRule -> {
+                            Log.i(TAG, "Ignored promotional/rule-matched SMS from $sender (rule: ${outcome.ruleUsed.patternName})")
+                        }
                         is ParseOutcome.IgnoredNonFinancial -> Unit
                         is ParseOutcome.Matched -> {
                             val fp = outcome.principal.smsFingerprint

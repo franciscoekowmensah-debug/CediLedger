@@ -210,6 +210,15 @@ class LedgerRepository(
         txDao.softDeleteWithChildren(userId, txId, System.currentTimeMillis())
     }
 
+    suspend fun deleteTransactions(userId: String, txIds: Collection<String>) = withContext(Dispatchers.IO) {
+        if (txIds.isEmpty()) return@withContext
+        val now = System.currentTimeMillis()
+        // Chunk to stay safely below SQLite's 999 bind parameter limit (ids appear twice in query)
+        txIds.toList().chunked(400).forEach { chunk ->
+            txDao.softDeleteBatchWithChildren(userId, chunk, now)
+        }
+    }
+
     suspend fun testSms(
         userId: String,
         sender: String,
@@ -240,6 +249,9 @@ class LedgerRepository(
             }
             is ParseOutcome.BlockedOtp -> Result.failure(
                 IllegalStateException("Blocked OTP/authentication SMS cannot be saved.")
+            )
+            is ParseOutcome.IgnoredByRule -> Result.failure(
+                IllegalStateException("Message matched an IGNORE rule and was skipped.")
             )
             is ParseOutcome.IgnoredNonFinancial -> Result.failure(
                 IllegalStateException("Non-financial sender was ignored.")

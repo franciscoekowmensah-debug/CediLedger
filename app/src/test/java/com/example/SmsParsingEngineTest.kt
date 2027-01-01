@@ -159,4 +159,57 @@ class SmsParsingEngineTest {
         val res = SmsParsingEngine.parseSms(userId, "TelecelCash", body, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
         assertTrue("Expected BlockedOtp for real OTP containing digits but got $res", res is ParseOutcome.BlockedOtp)
     }
+
+    @Test
+    fun ghanaPayReceivedAndTransferredFormatsParseCleanly() {
+        val received = "You have received GHS 62.00 from: 2332****935 , TELECEL CASH. Ref: savee . Transaction ID: 636420196805. Balance: GHS 200.06."
+        val r1 = SmsParsingEngine.parseSms(userId, "GhanaPay", received, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for GhanaPay received but got $r1", r1 is ParseOutcome.Matched)
+        val m1 = r1 as ParseOutcome.Matched
+        assertEquals(FinancialProvider.GHANAPAY, m1.principal.provider)
+        assertEquals(TransactionType.CREDIT, m1.principal.type)
+        assertEquals(6200L, m1.principal.amountPesewas)
+        assertEquals(20006L, m1.principal.balanceAfterPesewas)
+        assertEquals("2332****935, TELECEL CASH", m1.principal.counterparty)
+        assertEquals("savee", m1.principal.reference)
+
+        val transferred = "You have transferred GHS 58.00 to 0598552568 MTN MOBILE MONEY. Ref: provisions. Transaction ID: 636210594502. Balance: GHS 138.06."
+        val r2 = SmsParsingEngine.parseSms(userId, "GhanaPay", transferred, 1700000000000L, TransactionSource.SMS_LIVE, rules, settings)
+        assertTrue("Expected Matched for GhanaPay transferred but got $r2", r2 is ParseOutcome.Matched)
+        val m2 = r2 as ParseOutcome.Matched
+        assertEquals(FinancialProvider.GHANAPAY, m2.principal.provider)
+        assertEquals(TransactionType.DEBIT, m2.principal.type)
+        assertEquals(5800L, m2.principal.amountPesewas)
+        assertEquals(13806L, m2.principal.balanceAfterPesewas)
+        assertEquals("0598552568 MTN MOBILE MONEY", m2.principal.counterparty)
+        assertEquals("provisions", m2.principal.reference)
+    }
+
+    @Test
+    fun ignoreRuleSkipsPromotionalMessagesWithoutAmount() {
+        val ignoreRule = com.example.data.local.ParserRuleEntity(
+            id = "rule-promo-ignore",
+            userId = userId,
+            provider = FinancialProvider.MTN_MOMO,
+            senderAliasesPipe = "MobileMoney|MTN MoMo",
+            patternName = "Ignore MoMo Promos",
+            regexPattern = "(?i)promo|bonus|win\\s+big|discount",
+            direction = com.example.data.model.RuleDirection.IGNORE,
+            enabled = true,
+            builtIn = false,
+            priority = 5
+        )
+        val promoSms = "MoMo Promo Alert: Special merchant cashback bonus on your next transfer!"
+        val res = SmsParsingEngine.parseSms(
+            userId,
+            "MobileMoney",
+            promoSms,
+            1700000000000L,
+            TransactionSource.SMS_LIVE,
+            rules + ignoreRule,
+            settings
+        )
+        assertTrue("Expected IgnoredByRule but got $res", res is ParseOutcome.IgnoredByRule)
+        assertEquals("rule-promo-ignore", (res as ParseOutcome.IgnoredByRule).ruleUsed.id)
+    }
 }

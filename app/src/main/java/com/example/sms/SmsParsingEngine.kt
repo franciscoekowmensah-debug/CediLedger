@@ -49,6 +49,12 @@ sealed interface ParseOutcome {
         val trace: List<ParseTraceStep>
     ) : ParseOutcome
 
+    data class IgnoredByRule(
+        val ruleUsed: ParserRuleEntity,
+        val provider: FinancialProvider,
+        val trace: List<ParseTraceStep>
+    ) : ParseOutcome
+
     data class IgnoredNonFinancial(
         val sender: String,
         val trace: List<ParseTraceStep>
@@ -379,6 +385,21 @@ object SmsParsingEngine {
             val matcher = compiled.pattern.matcher(body)
             if (!matcher.find()) continue
 
+            if (rule.direction == RuleDirection.IGNORE) {
+                trace.add(
+                    ParseTraceStep(
+                        title = "Ignore Rule Matched",
+                        detail = "Ignored by \"${rule.patternName}\" — promotional or non-ledger SMS will not be saved or flagged for review.",
+                        passed = true
+                    )
+                )
+                return ParseOutcome.IgnoredByRule(
+                    ruleUsed = rule,
+                    provider = provider,
+                    trace = trace
+                )
+            }
+
             fun group(name: String): String? {
                 val idx = compiled.groupIndexByName[name.lowercase()] ?: return null
                 return if (idx <= matcher.groupCount()) matcher.group(idx)?.trim()?.takeIf { it.isNotEmpty() } else null
@@ -407,6 +428,7 @@ object SmsParsingEngine {
             val counterparty = group("counterparty")
                 ?.replace(Regex("\\s+successful$", RegexOption.IGNORE_CASE), "")
                 ?.replace(Regex("\\s+"), " ")
+                ?.replace(Regex("\\s+,"), ",")
                 ?.trim()
                 ?.take(150)
 
@@ -423,9 +445,10 @@ object SmsParsingEngine {
             val resolvedType = when (rule.direction) {
                 RuleDirection.DEBIT -> TransactionType.DEBIT
                 RuleDirection.CREDIT -> TransactionType.CREDIT
+                RuleDirection.IGNORE -> TransactionType.DEBIT // unreachable, returned above
                 RuleDirection.AUTO -> when {
                     rawDirection in listOf("CREDITED", "CREDIT", "CR", "RECEIVED", "DEPOSIT") -> TransactionType.CREDIT
-                    rawDirection in listOf("DEBITED", "DEBIT", "DR", "SENT", "PAID", "WITHDRAWAL") -> TransactionType.DEBIT
+                    rawDirection in listOf("DEBITED", "DEBIT", "DR", "SENT", "TRANSFERRED", "PAID", "WITHDRAWAL") -> TransactionType.DEBIT
                     body.contains("received", ignoreCase = true) || body.contains("credited", ignoreCase = true) || body.contains("deposit", ignoreCase = true) -> TransactionType.CREDIT
                     else -> TransactionType.DEBIT
                 }

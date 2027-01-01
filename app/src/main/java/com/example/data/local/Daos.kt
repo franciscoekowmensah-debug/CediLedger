@@ -39,6 +39,9 @@ interface TransactionDao {
     @Query("UPDATE transactions SET deletedFlag = 1, updatedAtMillis = :now, syncState = 'PENDING' WHERE (id = :id OR parentTransactionId = :id) AND userId = :userId")
     suspend fun softDeleteWithChildren(userId: String, id: String, now: Long)
 
+    @Query("UPDATE transactions SET deletedFlag = 1, updatedAtMillis = :now, syncState = 'PENDING' WHERE userId = :userId AND (id IN (:ids) OR parentTransactionId IN (:ids))")
+    suspend fun softDeleteBatchWithChildren(userId: String, ids: List<String>, now: Long)
+
     @Query("UPDATE transactions SET syncState = 'SYNCED' WHERE id = :id")
     suspend fun markSynced(id: String)
 

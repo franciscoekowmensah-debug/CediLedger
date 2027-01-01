@@ -143,16 +143,16 @@ object DefaultGhanaRules {
             updatedAtMillis = now,
             syncState = SyncState.PENDING
         ),
-        // GhanaPay - Received / Sent
+        // GhanaPay - Received / Transferred / Sent / Paid
         ParserRuleEntity(
             id = "rule-ghanapay-alert",
             userId = userId,
             provider = FinancialProvider.GHANAPAY,
             senderAliasesPipe = "GhanaPay|GHANAPAY|GHPay",
             patternName = "GhanaPay Wallet Alert",
-            regexPattern = "(?i)(?<direction>received|sent|paid) GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) (?:from|to) (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Wallet Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:Ref:?\\s?(?<ref>[^.]+?)(?:\\.|$))?",
+            regexPattern = "(?i)(?<direction>received|transferred|sent|paid)\\s+GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+)\\s+(?:from|to):?\\s*(?<counterparty>.+?)\\.(?:\\s|$)",
             direction = RuleDirection.AUTO,
-            sampleSms = "GhanaPay Alert: You have received GHS 75.00 from 026****789 (ABENA SIKA). Wallet Balance: GHS 340.00. Ref: Contribution. Trx ID: GP-8839201.",
+            sampleSms = "You have received GHS 62.00 from: 2332****935 , TELECEL CASH. Ref: savee . Transaction ID: 636420196805. Balance: GHS 200.06.",
             enabled = true,
             builtIn = true,
             priority = 40,
@@ -216,6 +216,9 @@ object DefaultGhanaRules {
         ),
         "rule-telecel-sent" to setOf(
             "(?i)(?:sent|paid) GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) to (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Fee:?\\s?GHS\\s?(?<fee>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:(?:E-?Levy|Tax):?\\s?GHS\\s?(?<elevy>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?"
+        ),
+        "rule-ghanapay-alert" to setOf(
+            "(?i)(?<direction>received|sent|paid) GHS\\s?(?<amount>[\\d,]+\\.\\d{2}|[\\d,]+) (?:from|to) (?<counterparty>[^.]+?)(?:\\.|$).*?(?:Wallet Balance:?\\s?GHS\\s?(?<balance>[\\d,]+\\.\\d{2}|[\\d,]+))?.*?(?:Ref:?\\s?(?<ref>[^.]+?)(?:\\.|$))?"
         )
     )
 
